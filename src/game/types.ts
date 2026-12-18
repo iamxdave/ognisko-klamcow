@@ -1,0 +1,91 @@
+export type Phase = 'lobby' | 'reveal' | 'clues' | 'voting' | 'lastChance' | 'ending' | 'results'
+export type HintMode = 'none' | 'category' | 'word'
+export type VoteMode = 'secret' | 'open'
+
+export interface Player {
+  id: string
+  name: string
+  color: number
+  score: number
+}
+
+export interface Settings {
+  rounds: number
+  hintMode: HintMode
+  voteMode: VoteMode
+  lastChance: boolean
+  categories: string[]
+}
+
+export interface WordCard {
+  word: string
+  hint: string
+  category: string
+}
+
+export interface Clue {
+  id: number
+  playerId: string
+  /** null = podpowiedź powiedziana na głos */
+  text: string | null
+  round: number
+}
+
+export type Winner = 'crew' | 'impostor'
+export type Reason =
+  | 'impostorCaught'
+  | 'innocentVoted'
+  | 'tie'
+  | 'guessRight'
+  | 'guessWrong'
+  | 'lastChanceRight'
+  | 'lastChanceWrong'
+
+export interface Outcome {
+  winner: Winner
+  reason: Reason
+  eliminatedId: string | null
+  guess?: string
+}
+
+export interface GameState {
+  phase: Phase
+  players: Player[]
+  settings: Settings
+  card: WordCard | null
+  impostorId: string | null
+  /** kolejność tur (id graczy) */
+  order: string[]
+  round: number
+  totalRounds: number
+  turn: number
+  cluesDone: boolean
+  clues: Clue[]
+  revealIndex: number
+  revealOpen: boolean
+  votes: Record<string, string>
+  eliminatedId: string | null
+  outcome: Outcome | null
+  usedWords: string[]
+  gameNo: number
+}
+
+export type Action =
+  | { type: 'addPlayer'; id: string; name: string; color: number }
+  | { type: 'removePlayer'; id: string }
+  | { type: 'renamePlayer'; id: string; name: string }
+  | { type: 'movePlayer'; id: string; dir: -1 | 1 }
+  | { type: 'settings'; patch: Partial<Settings> }
+  | { type: 'start'; card: WordCard; impostorId: string; order: string[] }
+  | { type: 'revealOpen' }
+  | { type: 'revealNext' }
+  | { type: 'clue'; text: string | null }
+  | { type: 'extraRound' }
+  | { type: 'startVoting' }
+  | { type: 'vote'; voterId: string; targetId: string }
+  | { type: 'openVote'; targetId: string }
+  | { type: 'impostorGuess'; playerId: string; guess: string }
+  | { type: 'lastChanceGuess'; guess: string }
+  | { type: 'endingDone' }
+  | { type: 'toLobby' }
+  | { type: 'resetScores' }

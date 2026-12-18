@@ -1,0 +1,54 @@
+import type { ReactNode } from 'react'
+import { avatarUrl } from '../scene/sprites'
+
+export function Avatar({ color, size = 28, dead }: { color: number; size?: number; dead?: boolean }) {
+  return (
+    <img
+      className={`avatar${dead ? ' dead' : ''}`}
+      src={avatarUrl(color)}
+      width={size}
+      height={Math.round(size * 1.5)}
+      alt=""
+      draggable={false}
+    />
+  )
+}
+
+export function Plate({ children, className = '', tone }: { children: ReactNode; className?: string; tone?: 'blood' | 'lamp' }) {
+  return <div className={`plate${tone ? ` plate-${tone}` : ''} ${className}`}>{children}</div>
+}
+
+export function Modal({ children, onClose, wide }: { children: ReactNode; onClose?: () => void; wide?: boolean }) {
+  return (
+    <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
+      <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal="true">
+        {onClose && (
+          <button className="modal-x" onClick={onClose} aria-label="Zamknij">
+            ✕
+          </button>
+        )}
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export function Seg<T extends string | number>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T
+  options: { value: T; label: string }[]
+  onChange: (v: T) => void
+}) {
+  return (
+    <div className="seg">
+      {options.map((o) => (
+        <button key={String(o.value)} className={o.value === value ? 'on' : ''} onClick={() => onChange(o.value)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
