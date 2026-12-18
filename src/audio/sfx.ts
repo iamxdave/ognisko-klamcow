@@ -128,13 +128,103 @@ function stopAmbience() {
   }
 }
 
+// ---------- muzyka: spokojna, mroczna melodia przy ognisku (generowana na żywo) ----------
+let musicOn = false
+let musicVol = 0.5
+let musicGain: GainNode | null = null
+let musicTimer: number | undefined
+let nextAt = 0
+let step = 0
+
+// a-moll: Am – F – C – E (akordy jako półtony od A2 = 110 Hz)
+const CHORDS = [
+  [0, 3, 7],
+  [-4, 0, 3],
+  [3, 7, 10],
+  [-5, -1, 2],
+]
+const MELODY = [12, 15, 19, 17, 15, 12, 10, 12, 8, 12, 15, 12, 10, 7, 10, 14]
+const hz = (semi: number) => 110 * 2 ** (semi / 12)
+
+function musicNote(freq: number, at: number, dur: number, type: OscillatorType, vol: number) {
+  if (!ac || !musicGain) return
+  const o = ac.createOscillator()
+  const g = ac.createGain()
+  o.type = type
+  o.frequency.value = freq
+  g.gain.setValueAtTime(0.0001, at)
+  g.gain.linearRampToValueAtTime(vol, at + Math.min(0.4, dur / 3))
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+  o.connect(g).connect(musicGain)
+  o.start(at)
+  o.stop(at + dur + 0.05)
+}
+
+function scheduleMusic() {
+  if (!ac || !musicGain) return
+  const beat = 0.75
+  while (nextAt < ac.currentTime + 1.5) {
+    const bar = Math.floor(step / 8) % CHORDS.length
+    const chord = CHORDS[bar]
+    if (step % 8 === 0) {
+      for (const n of chord) musicNote(hz(n), nextAt, beat * 8.2, 'sine', 0.05)
+      musicNote(hz(chord[0] - 12), nextAt, beat * 8, 'triangle', 0.07)
+    }
+    // delikatne arpeggio jak szarpana gitara
+    musicNote(hz(chord[step % 3] + 12), nextAt, beat * 1.8, 'triangle', 0.035)
+    if (step % 2 === 0 && Math.random() < 0.7) {
+      const m = MELODY[(step / 2 + bar * 2) % MELODY.length]
+      musicNote(hz(m + 12), nextAt + 0.02, beat * 2.5, 'sine', 0.03)
+    }
+    nextAt += beat
+    step++
+  }
+}
+
+function startMusic() {
+  const a = ctx()
+  if (!a || !master || musicTimer !== undefined) return
+  musicGain = a.createGain()
+  musicGain.gain.value = musicVol * 0.9
+  musicGain.connect(master)
+  nextAt = a.currentTime + 0.1
+  musicTimer = window.setInterval(scheduleMusic, 250)
+  scheduleMusic()
+}
+
+function stopMusic() {
+  if (musicTimer !== undefined) window.clearInterval(musicTimer)
+  musicTimer = undefined
+  if (musicGain && ac) {
+    const g = musicGain
+    g.gain.setTargetAtTime(0, ac.currentTime, 0.3)
+    setTimeout(() => g.disconnect(), 1500)
+  }
+  musicGain = null
+}
+
+export function setMusic(on: boolean, volume: number) {
+  musicVol = volume
+  musicOn = on
+  if (musicGain && ac) musicGain.gain.setTargetAtTime(volume * 0.9, ac.currentTime, 0.1)
+  if (on && enabled && ac) startMusic()
+  else if (!on || !enabled) stopMusic()
+}
+
 export function setSoundEnabled(on: boolean) {
   enabled = on
-  if (on) startAmbience()
-  else stopAmbience()
+  if (on) {
+    startAmbience()
+    if (musicOn) startMusic()
+  } else {
+    stopAmbience()
+    stopMusic()
+  }
 }
 
 /** Przeglądarki wymagają gestu użytkownika przed włączeniem dźwięku. */
 export function unlockAudio() {
-  if (enabled) startAmbience()
+  if (!enabled) return
+  startAmbience()
+  if (musicOn) startMusic()
 }

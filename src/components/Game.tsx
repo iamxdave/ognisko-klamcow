@@ -14,6 +14,8 @@ import { isHost, type Ctrl } from './ctrl'
 export interface UiPrefs {
   sound: boolean
   crt: boolean
+  music: boolean
+  musicVol: number
 }
 
 export function Topbar({
@@ -42,6 +44,22 @@ export function Topbar({
         <button className="btn ghost small hide-sm" onClick={() => setUi((u) => ({ ...u, crt: !u.crt }))} title="Efekt kineskopu">
           CRT {ui.crt ? 'wł.' : 'wył.'}
         </button>
+        <div className="music-ctl">
+          <button className="btn ghost small" onClick={() => setUi((u) => ({ ...u, music: !u.music }))} title="Muzyka">
+            {ui.music ? '♫ muzyka' : '♫ wył.'}
+          </button>
+          {ui.music && (
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={ui.musicVol}
+              aria-label="Głośność muzyki"
+              onChange={(e) => setUi((u) => ({ ...u, musicVol: Number(e.target.value) }))}
+            />
+          )}
+        </div>
         <button className="btn ghost small" onClick={() => setUi((u) => ({ ...u, sound: !u.sound }))} title="Dźwięk">
           {ui.sound ? '♪ wł.' : '♪ wył.'}
         </button>

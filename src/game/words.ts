@@ -40,6 +40,14 @@ const RAW: [id: string, name: string, data: string][] = [
     'Kopernik:Słońce|Chopin:nokturn|Wawel:Kraków|kremówka:Wadowice|Bałtyk:mewa|Zakopane:Krupówki|polonez:taniec|Mazury:żagle|maluch:PRL|Pan Tadeusz:Litwo|Biedronka:zakupy|disco polo:remiza|Pałac Kultury:Warszawa|Maria Skłodowska-Curie:Nobel|Małysz:wąsy|smok wawelski:siarka|Rysy:szczyt|bursztyn:plaża|oscypek:góral'],
   ['czynnosci', 'Czynności',
     'chrapanie:noc|kichanie:katar|ziewanie:zmęczenie|łaskotki:śmiech|gwizdanie:usta|żonglowanie:piłeczki|malowanie:pędzel|wędkowanie:cierpliwość|opalanie:krem|sprzątanie:porządek|przeprowadzka:karton|nurkowanie:butla|randka:kwiaty|lunatykowanie:sen|odchudzanie:waga|ściąganie na teście:kartka|zakupy online:kurier|prasowanie:koszula|medytacja:spokój'],
+  ['internet', 'Internet i memy',
+    'mem:śmiech|TikTok:taniec|influencer:zasięgi|lajk:kciuk|hejter:komentarz|clickbait:tytuł|streamer:kamerka|Twitch:czat|unboxing:paczka|story:24 godziny|hashtag:krzyżyk|scrollowanie:kciuk|spoiler:zakończenie|Wikipedia:artykuł|Instagram:filtr|Discord:serwer|Netflix:serial|captcha:roboty|Rickroll:piosenka|kot z internetu:futro|GIF:pętla|trend:wiralowy|live:na żywo|followersi:obserwacja|ChatGPT:pytanie|Allegro:licytacja|OLX:ogłoszenie|Spotify:playlista|ban:moderator|fejk:prawda'],
+  ['popkultura', 'Popkultura',
+    'Taylor Swift:trasa|Messi:Argentyna|Lewandowski:gol|Iga Świątek:kort|Kim Kardashian:celebrytka|Elon Musk:rakiety|Minecraft:klocki|Barbie:róż|Pokémon:łapanie|Squid Game:gra|Stranger Things:lata 80.|Gra o Tron:tron|Marvel:superbohater|Mario:wąsy|Simpsonowie:żółci|Michael Jackson:moonwalk|Eurowizja:piosenka|Oscar:statuetka|Fortnite:taniec|LEGO:klocki|Star Wars:moc|Rocky:schody|Shrek 2:Daleko Daleko|Mandalorianin:hełm|Wednesday:taniec'],
+  ['polskie', 'Polskie klimaty',
+    'Żabka:hot dog|blokowisko:trzepak|trzepak:podwórko|działka:grill|wesele:wódka|ciocia na imieninach:pytania|kolejka w urzędzie:numerek|Paczkomat:kod|PKP:opóźnienie|kebab po imprezie:noc|grill w ogródku:kiełbasa|Mikołaj w kościele:prezent|majówka:długi weekend|Kraków:smok|Gdańsk:Neptun|Zakopianka:korek|Lidl:tydzień|Polsat:serial|Kiepscy:Ferdek|Klan:serial|M jak miłość:Grabina|Szkło kontaktowe:telewizja|pierogi babci:niedziela|kapcie:goście|dresiarz:trzy paski|Janusz:Passat|Grażyna:sklep'],
+  ['gry', 'Gry i zabawy',
+    'chowany:liczenie|berek:goniony|Monopoly:hotel|Uno:karty|Jenga:wieża|kalambury:gesty|Państwa-Miasta:litera|warcaby:plansza|kółko i krzyżyk:kratki|Tetris:klocki|Among Us:statek|GTA:auta|FIFA:mecz|The Sims:domek|Wiedźmin 3:Geralt|Counter-Strike:bomba|Candy Crush:cukierki|Snake:telefon|Twister:kolory|bilard:kij|statki:trafiony|Dixit:obrazki|poker:blef|ruletka:kasyno|kręgle w barze:strike'],
 ]
 
 export const CATEGORIES: Category[] = RAW.map(([id, name, data]) => ({

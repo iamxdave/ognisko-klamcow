@@ -53,7 +53,7 @@ export function Home({
           <div className="side-stack">
             <Plate tone="lamp">
               <h2 className="h2">Graj online</h2>
-              <p className="small muted">Każdy na swoim telefonie lub komputerze — razem przy stole albo zdalnie.</p>
+              <p className="small muted">Każdy gra na swoim telefonie albo komputerze. Siedźcie razem przy ognisku albo grajcie na odległość przez czat.</p>
               {available ? (
                 <>
                   <label className="field">

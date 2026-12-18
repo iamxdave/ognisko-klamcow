@@ -1156,3 +1156,20 @@ fieldset.plain:disabled * {
     height: 96px;
   }
 }
+
+.music-ctl {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.music-ctl input[type='range'] {
+  width: 80px;
+  accent-color: var(--lamp);
+}
+
+@media (max-width: 600px) {
+  .music-ctl input[type='range'] {
+    width: 54px;
+  }
+}

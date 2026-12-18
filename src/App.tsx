@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import { createStartAction, reducer } from './game/engine'
 import { loadState, saveState } from './game/storage'
 import type { Action } from './game/types'
-import { setSoundEnabled, sfx, unlockAudio } from './audio/sfx'
+import { setMusic, setSoundEnabled, sfx, unlockAudio } from './audio/sfx'
 import { normalizeCode, CODE_LENGTH } from './net/protocol'
 import { useRoom } from './net/useRoom'
 import { Game, Topbar, type UiPrefs } from './components/Game'
@@ -17,9 +17,9 @@ type Mode = { kind: 'home' } | { kind: 'local' } | { kind: 'online'; code: strin
 
 function loadUi(): UiPrefs {
   try {
-    return { sound: true, crt: true, ...JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') }
+    return { sound: true, crt: true, music: true, musicVol: 0.5, ...JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') }
   } catch {
-    return { sound: true, crt: true }
+    return { sound: true, crt: true, music: true, musicVol: 0.5 }
   }
 }
 
@@ -53,6 +53,7 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(UI_KEY, JSON.stringify(ui))
     setSoundEnabled(ui.sound)
+    setMusic(ui.music, ui.musicVol)
   }, [ui])
 
   useEffect(() => {
