@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type Dispatch } from 'react'
-import type { Action, GameState } from '../game/types'
+import { useEffect, useRef, useState } from 'react'
+import type { GameState } from '../game/types'
 import { clueRevealsWord } from '../game/text'
 import { sfx } from '../audio/sfx'
 import { Avatar, Modal, Plate } from './ui'
+import { isHost, isOnline, nameOf, type Ctrl } from './ctrl'
 
 export function ChatLog({ s }: { s: GameState }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -14,17 +15,17 @@ export function ChatLog({ s }: { s: GameState }) {
   return (
     <div className="chat" ref={ref}>
       {s.clues.length === 0 && <p className="muted small center">Tu pojawią się podpowiedzi.</p>}
-      {s.clues.map((c) => {
-        const p = byId.get(c.playerId)
-        const sep = c.round !== lastRound
-        lastRound = c.round
+      {s.clues.map((cl) => {
+        const p = byId.get(cl.playerId)
+        const sep = cl.round !== lastRound
+        lastRound = cl.round
         return (
-          <div key={c.id}>
-            {sep && <div className="chat-sep">— runda {c.round} —</div>}
+          <div key={cl.id}>
+            {sep && <div className="chat-sep">— runda {cl.round} —</div>}
             <div className="chat-line">
               {p && <Avatar color={p.color} size={16} />}
               <b>{p?.name ?? '?'}:</b>
-              {c.text ? <span className="chat-text">„{c.text}”</span> : <i className="muted">powiedział(a) na głos</i>}
+              {cl.text ? <span className="chat-text">„{cl.text}”</span> : <i className="muted">powiedział(a) na głos</i>}
             </div>
           </div>
         )
@@ -33,42 +34,35 @@ export function ChatLog({ s }: { s: GameState }) {
   )
 }
 
-export function CluePanel({
-  s,
-  dispatch,
-  onGuess,
-  onRecall,
-}: {
-  s: GameState
-  dispatch: Dispatch<Action>
-  onGuess: () => void
-  onRecall: () => void
-}) {
+export function CluePanel({ c, onGuess, onRecall }: { c: Ctrl; onGuess: () => void; onRecall: () => void }) {
+  const { s, act, net } = c
   const [text, setText] = useState('')
   const [err, setErr] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   const current = s.players.find((p) => p.id === s.order[s.turn])
+  const host = isHost(c)
+  const myTurn = !net || current?.id === net.me
 
   useEffect(() => {
     setText('')
     setErr('')
-    if (!s.cluesDone) inputRef.current?.focus()
-  }, [s.turn, s.round, s.cluesDone])
+    if (!s.cluesDone && myTurn) inputRef.current?.focus()
+  }, [s.turn, s.round, s.cluesDone, myTurn])
 
   const send = (spoken: boolean) => {
     if (!spoken) {
       const t = text.trim()
       if (!t) return
-      if (s.card && clueRevealsWord(t, s.card.word)) {
+      if (s.card?.word && clueRevealsWord(t, s.card.word)) {
         sfx.error()
         setErr('Ta podpowiedź zdradza hasło! Wymyśl coś innego.')
         return
       }
       sfx.send()
-      dispatch({ type: 'clue', text: t })
+      act({ type: 'clue', text: t })
     } else {
       sfx.click()
-      dispatch({ type: 'clue', text: null })
+      act({ type: 'clue', text: null })
     }
   }
 
@@ -79,52 +73,71 @@ export function CluePanel({
           <span className="pill">
             Runda {Math.min(s.round, s.totalRounds)}/{s.totalRounds}
           </span>
-          <span className="pill dim">{s.card?.category}</span>
+          {s.card?.category && <span className="pill dim">{s.card.category}</span>}
         </div>
         {!s.cluesDone && current ? (
           <>
-            <div className="now">
+            <div className={`now${net && myTurn ? ' mine' : ''}`}>
               <Avatar color={current.color} size={36} />
               <div>
-                <div className="muted small">Teraz podpowiada</div>
-                <div className="now-name">{current.name}</div>
+                <div className="muted small">{net && myTurn ? 'Twoja kolej!' : 'Teraz podpowiada'}</div>
+                <div className="now-name">{net && myTurn ? 'Ty' : current.name}</div>
               </div>
             </div>
-            <div className="row">
-              <input
-                ref={inputRef}
-                className="input grow"
-                placeholder="Podpowiedź (jedno słowo lub krótko)…"
-                value={text}
-                maxLength={40}
-                onChange={(e) => {
-                  setText(e.target.value)
-                  setErr('')
-                }}
-                onKeyDown={(e) => e.key === 'Enter' && send(false)}
-              />
-              <button className="btn" disabled={!text.trim()} onClick={() => send(false)}>
-                Wyślij
-              </button>
-            </div>
-            {err && <p className="err">{err}</p>}
-            <button className="btn ghost wide" onClick={() => send(true)}>
-              🗣 Powiedziane na głos — dalej
-            </button>
+            {myTurn ? (
+              <>
+                <div className="row">
+                  <input
+                    ref={inputRef}
+                    className="input grow"
+                    placeholder="Podpowiedź (jedno słowo lub krótko)…"
+                    value={text}
+                    maxLength={40}
+                    onChange={(e) => {
+                      setText(e.target.value)
+                      setErr('')
+                    }}
+                    onKeyDown={(e) => e.key === 'Enter' && send(false)}
+                  />
+                  <button className="btn" disabled={!text.trim()} onClick={() => send(false)}>
+                    Wyślij
+                  </button>
+                </div>
+                {err && <p className="err">{err}</p>}
+                <button className="btn ghost wide" onClick={() => send(true)}>
+                  🗣 Powiedziane na głos — dalej
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="muted small">
+                  {isOnline(c, current.id) ? `${current.name} myśli nad podpowiedzią…` : `${current.name} stracił(a) połączenie.`}
+                </p>
+                {host && (
+                  <button className="btn ghost small" onClick={() => act({ type: 'clue', text: null })}>
+                    Pomiń turę gracza {current.name}
+                  </button>
+                )}
+              </>
+            )}
           </>
         ) : (
           <div className="done">
             <p>
               <b>Wszyscy dali podpowiedzi.</b> Pogadajcie przy ognisku: kto kręci?
             </p>
-            <div className="row wrap">
-              <button className="btn" onClick={() => dispatch({ type: 'startVoting' })}>
-                Głosowanie ▶
-              </button>
-              <button className="btn ghost" onClick={() => dispatch({ type: 'extraRound' })}>
-                + jeszcze jedna runda
-              </button>
-            </div>
+            {host ? (
+              <div className="row wrap">
+                <button className="btn" onClick={() => act({ type: 'startVoting' })}>
+                  Głosowanie ▶
+                </button>
+                <button className="btn ghost" onClick={() => act({ type: 'extraRound' })}>
+                  + jeszcze jedna runda
+                </button>
+              </div>
+            ) : (
+              <p className="muted small">{nameOf(c, net?.hostId)} zdecyduje: głosowanie albo kolejna runda.</p>
+            )}
           </div>
         )}
       </Plate>
@@ -141,8 +154,8 @@ export function CluePanel({
         <button className="btn ghost" onClick={onRecall}>
           👁 Moja karta
         </button>
-        {!s.cluesDone && (
-          <button className="btn ghost" onClick={() => dispatch({ type: 'startVoting' })}>
+        {!s.cluesDone && host && (
+          <button className="btn ghost" onClick={() => act({ type: 'startVoting' })}>
             Głosuj już
           </button>
         )}
@@ -152,11 +165,14 @@ export function CluePanel({
 }
 
 /** Impostor ujawnia się i zgaduje hasło. Bez limitu czasu, jedna próba. */
-export function GuessModal({ s, dispatch, onClose }: { s: GameState; dispatch: Dispatch<Action>; onClose: () => void }) {
+export function GuessModal({ c, onClose }: { c: Ctrl; onClose: () => void }) {
+  const { s, act, net } = c
   const [who, setWho] = useState<string | null>(null)
   const [guess, setGuess] = useState('')
   const [notImp, setNotImp] = useState(false)
-  const player = s.players.find((p) => p.id === who)
+  const [confirmed, setConfirmed] = useState(false)
+  const player = s.players.find((p) => p.id === (net ? net.me : who))
+  const amImp = !!net && net.me === s.impostorId
 
   const pick = (id: string) => {
     if (id !== s.impostorId) {
@@ -168,10 +184,15 @@ export function GuessModal({ s, dispatch, onClose }: { s: GameState; dispatch: D
     setWho(id)
   }
 
+  const submit = () => guess.trim() && player && act({ type: 'impostorGuess', playerId: player.id, guess })
+
+  const notImpostor = notImp || (net && !amImp)
+  const showInput = net ? amImp && confirmed : !!player
+
   return (
     <Modal onClose={onClose}>
       <div className="reveal">
-        {notImp ? (
+        {notImpostor ? (
           <>
             <h3 className="h2">To nie Ty jesteś impostorem 🙂</h3>
             <p className="muted">Tylko impostor może zgadywać hasło. Wracaj do gry.</p>
@@ -179,7 +200,28 @@ export function GuessModal({ s, dispatch, onClose }: { s: GameState; dispatch: D
               Wracam
             </button>
           </>
-        ) : !player ? (
+        ) : net && !confirmed ? (
+          <>
+            <h3 className="h2 blood">Ujawnić się?</h3>
+            <p className="small">
+              Wszyscy zobaczą, że jesteś impostorem. <b>Jedna próba</b>: trafisz — wygrywasz, pudło — przegrywasz.
+            </p>
+            <div className="row center">
+              <button className="btn ghost" onClick={onClose}>
+                Jeszcze nie
+              </button>
+              <button
+                className="btn danger"
+                onClick={() => {
+                  sfx.impostor()
+                  setConfirmed(true)
+                }}
+              >
+                Tak, zgaduję
+              </button>
+            </div>
+          </>
+        ) : !showInput ? (
           <>
             <h3 className="h2 blood">Impostor się ujawnia</h3>
             <p className="small">
@@ -195,26 +237,24 @@ export function GuessModal({ s, dispatch, onClose }: { s: GameState; dispatch: D
             </div>
           </>
         ) : (
-          <>
-            <Avatar color={player.color} size={56} />
-            <div className="reveal-name blood">{player.name} to impostor!</div>
-            <p className="small">Nie ma limitu czasu. Zastanów się dobrze.</p>
-            <input
-              className="input wide"
-              autoFocus
-              placeholder="Twoje hasło…"
-              value={guess}
-              onChange={(e) => setGuess(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && guess.trim() && dispatch({ type: 'impostorGuess', playerId: player.id, guess })}
-            />
-            <button
-              className="btn danger big"
-              disabled={!guess.trim()}
-              onClick={() => dispatch({ type: 'impostorGuess', playerId: player.id, guess })}
-            >
-              Zgaduję!
-            </button>
-          </>
+          player && (
+            <>
+              <Avatar color={player.color} size={56} />
+              <div className="reveal-name blood">{net ? 'Twój strzał' : `${player.name} to impostor!`}</div>
+              <p className="small">Nie ma limitu czasu. Zastanów się dobrze.</p>
+              <input
+                className="input wide"
+                autoFocus
+                placeholder="Twoje hasło…"
+                value={guess}
+                onChange={(e) => setGuess(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && submit()}
+              />
+              <button className="btn danger big" disabled={!guess.trim()} onClick={submit}>
+                Zgaduję!
+              </button>
+            </>
+          )
         )}
       </div>
     </Modal>

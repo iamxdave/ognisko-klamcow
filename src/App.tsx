@@ -1,18 +1,21 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
-import { createStartAction, loadState, reducer, saveState } from './game/engine'
-import { Stage } from './scene/Stage'
-import type { SceneMode } from './scene/renderer'
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
+import { createStartAction, reducer } from './game/engine'
+import { loadState, saveState } from './game/storage'
+import type { Action } from './game/types'
 import { setSoundEnabled, sfx, unlockAudio } from './audio/sfx'
-import { Lobby } from './components/Lobby'
-import { RecallModal, RevealModal } from './components/Reveal'
-import { CluePanel, GuessModal } from './components/Clues'
-import { AccuseModal, LastChanceModal, VotePanel } from './components/Voting'
-import { EndingPanel, ResultsPanel } from './components/Results'
-import { Modal } from './components/ui'
+import { normalizeCode, CODE_LENGTH } from './net/protocol'
+import { useRoom } from './net/useRoom'
+import { Game, Topbar, type UiPrefs } from './components/Game'
+import { Home } from './components/Home'
+import { Plate } from './components/ui'
+import type { Ctrl } from './components/ctrl'
 
 const UI_KEY = 'ognisko-klamcow:ui:v1'
+const SESSION_KEY = 'ognisko-klamcow:session'
 
-function loadUi(): { sound: boolean; crt: boolean } {
+type Mode = { kind: 'home' } | { kind: 'local' } | { kind: 'online'; code: string; name: string }
+
+function loadUi(): UiPrefs {
   try {
     return { sound: true, crt: true, ...JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') }
   } catch {
@@ -20,16 +23,33 @@ function loadUi(): { sound: boolean; crt: boolean } {
   }
 }
 
-export default function App() {
-  const [s, dispatch] = useReducer(reducer, undefined, loadState)
-  const [ui, setUi] = useState(loadUi)
-  const [guessOpen, setGuessOpen] = useState(false)
-  const [recallOpen, setRecallOpen] = useState(false)
-  const [rulesOpen, setRulesOpen] = useState(false)
-  const [accuseId, setAccuseId] = useState<string | null>(null)
-  const [confirmQuit, setConfirmQuit] = useState(false)
+function urlCode(): string {
+  const c = normalizeCode(new URLSearchParams(location.search).get('pokoj') ?? '')
+  return c.length === CODE_LENGTH ? c : ''
+}
 
-  useEffect(() => saveState(s), [s])
+function setUrlCode(code: string | null) {
+  const url = new URL(location.href)
+  if (code) url.searchParams.set('pokoj', code)
+  else url.searchParams.delete('pokoj')
+  history.replaceState(null, '', url)
+}
+
+function initialMode(): Mode {
+  try {
+    const sess = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null') as { code: string; name: string } | null
+    const code = urlCode()
+    if (sess && (!code || code === sess.code)) return { kind: 'online', ...sess }
+  } catch {
+    /* brak sesji */
+  }
+  return { kind: 'home' }
+}
+
+export default function App() {
+  const [mode, setMode] = useState<Mode>(initialMode)
+  const [ui, setUi] = useState(loadUi)
+
   useEffect(() => {
     localStorage.setItem(UI_KEY, JSON.stringify(ui))
     setSoundEnabled(ui.sound)
@@ -45,29 +65,43 @@ export default function App() {
     }
   }, [])
 
-  // zamknij okienka przy zmianie fazy
-  useEffect(() => {
-    setGuessOpen(false)
-    setRecallOpen(false)
-    setAccuseId(null)
-  }, [s.phase])
+  const home = useCallback(() => {
+    sessionStorage.removeItem(SESSION_KEY)
+    setUrlCode(null)
+    setMode({ kind: 'home' })
+  }, [])
 
-  const prevTurn = useRef('')
-  useEffect(() => {
-    const key = `${s.phase}:${s.round}:${s.turn}:${s.cluesDone}`
-    if (s.phase === 'clues' && !s.cluesDone && prevTurn.current && prevTurn.current !== key) sfx.turn()
-    prevTurn.current = key
-  }, [s.phase, s.round, s.turn, s.cluesDone])
+  if (mode.kind === 'local') return <LocalGame ui={ui} setUi={setUi} onQuit={home} />
+  if (mode.kind === 'online') return <OnlineGame key={mode.code} code={mode.code} name={mode.name} ui={ui} setUi={setUi} onQuit={home} />
+  return (
+    <Home
+      ui={ui}
+      setUi={setUi}
+      initialCode={urlCode()}
+      onLocal={() => {
+        sfx.click()
+        setMode({ kind: 'local' })
+      }}
+      onOnline={(code, name) => {
+        sfx.click()
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify({ code, name }))
+        setUrlCode(code)
+        setMode({ kind: 'online', code, name })
+      }}
+    />
+  )
+}
 
-  const prevPhase = useRef(s.phase)
-  useEffect(() => {
-    if (prevPhase.current === 'ending' && s.phase === 'results') {
-      if (s.outcome?.winner === 'crew') sfx.win()
-      else sfx.lose()
-    }
-    prevPhase.current = s.phase
-  }, [s.phase, s.outcome])
+interface ScreenProps {
+  ui: UiPrefs
+  setUi: (f: (u: UiPrefs) => UiPrefs) => void
+  onQuit: () => void
+}
 
+function LocalGame({ ui, setUi, onQuit }: ScreenProps) {
+  const [s, dispatch] = useReducer(reducer, undefined, loadState)
+  useEffect(() => saveState(s), [s])
+  const c: Ctrl = { s, act: dispatch, net: null }
   const start = () => {
     const a = createStartAction(s)
     if (a) {
@@ -75,151 +109,69 @@ export default function App() {
       dispatch(a)
     }
   }
-
-  const onEnd = useCallback(() => dispatch({ type: 'endingDone' }), [])
-
-  const inGame = s.phase !== 'lobby'
-  const mode: SceneMode =
-    (s.phase === 'ending' || s.phase === 'results') && s.outcome ? (s.outcome.winner === 'impostor' ? 'kill' : 'caught') : 'idle'
-  const turnId = s.phase === 'clues' && !s.cluesDone ? s.order[s.turn] : null
-  const lastClue = [...s.clues].reverse().find((c) => c.text)
-  const bubble =
-    (s.phase === 'clues' || s.phase === 'voting') && lastClue?.text ? { playerId: lastClue.playerId, text: lastClue.text, key: lastClue.id } : null
-
-  return (
-    <div className="app">
-      <header className="topbar">
-        <button className="logo" onClick={() => (inGame ? setConfirmQuit(true) : undefined)} title="Ognisko Kłamców">
-          <span className="logo-fire" aria-hidden />
-          Ognisko Kłamców
-        </button>
-        <div className="top-actions">
-          {inGame && <span className="pill dim hide-sm">Gra #{s.gameNo}</span>}
-          <button className="btn ghost small" onClick={() => setRulesOpen(true)}>
-            Zasady
-          </button>
-          <button className="btn ghost small" onClick={() => setUi((u) => ({ ...u, crt: !u.crt }))} title="Efekt kineskopu">
-            CRT {ui.crt ? 'wł.' : 'wył.'}
-          </button>
-          <button className="btn ghost small" onClick={() => setUi((u) => ({ ...u, sound: !u.sound }))} title="Dźwięk">
-            {ui.sound ? '♪ wł.' : '♪ wył.'}
-          </button>
-          {inGame && (
-            <button className="btn ghost small" onClick={() => setConfirmQuit(true)}>
-              ✕
-            </button>
-          )}
-        </div>
-      </header>
-
-      <main className="main">
-        <section className="stage-col">
-          <Stage
-            players={s.players}
-            turnId={turnId}
-            impostorId={mode === 'idle' ? null : s.impostorId}
-            mode={mode}
-            instant={s.phase === 'results'}
-            markedId={s.phase === 'lastChance' ? s.eliminatedId : null}
-            bubble={bubble}
-            pickable={s.phase === 'voting' && s.settings.voteMode === 'open'}
-            onPick={(id) => setAccuseId(id)}
-            onEnd={onEnd}
-            crt={ui.crt}
-          />
-          {s.phase === 'lobby' && (
-            <div className="intro">
-              <p>
-                <b>Jedna osoba przy ognisku nie zna hasła.</b> Reszta je zna. Po kolei dajecie podpowiedzi — na czacie albo na głos.
-                Na końcu głosujecie, kto jest impostorem. Impostor może w każdej chwili spróbować odgadnąć hasło.
-              </p>
-            </div>
-          )}
-        </section>
-
-        <aside className="side">
-          {s.phase === 'lobby' && <Lobby s={s} dispatch={dispatch} onStart={start} />}
-          {s.phase === 'reveal' && (
-            <div className="side-stack">
-              <div className="plate">
-                <h2 className="h2">Rozdawanie kart</h2>
-                <p className="small">Każdy po kolei sprawdza swoją rolę.</p>
-              </div>
-            </div>
-          )}
-          {s.phase === 'clues' && (
-            <CluePanel s={s} dispatch={dispatch} onGuess={() => setGuessOpen(true)} onRecall={() => setRecallOpen(true)} />
-          )}
-          {(s.phase === 'voting' || s.phase === 'lastChance') && (
-            <VotePanel s={s} dispatch={dispatch} onGuess={() => setGuessOpen(true)} onAccuse={setAccuseId} />
-          )}
-          {s.phase === 'ending' && <EndingPanel s={s} onSkip={onEnd} />}
-          {s.phase === 'results' && <ResultsPanel s={s} dispatch={dispatch} onNext={start} />}
-        </aside>
-      </main>
-
-      {s.phase === 'reveal' && <RevealModal s={s} dispatch={dispatch} />}
-      {s.phase === 'lastChance' && <LastChanceModal s={s} dispatch={dispatch} />}
-      {guessOpen && <GuessModal s={s} dispatch={dispatch} onClose={() => setGuessOpen(false)} />}
-      {recallOpen && <RecallModal s={s} onClose={() => setRecallOpen(false)} />}
-      {accuseId && <AccuseModal s={s} targetId={accuseId} dispatch={dispatch} onClose={() => setAccuseId(null)} />}
-      {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}
-      {confirmQuit && (
-        <Modal onClose={() => setConfirmQuit(false)}>
-          <div className="reveal">
-            <h3 className="h2">Przerwać grę?</h3>
-            <p className="muted small">Wrócicie do listy graczy. Punkty zostają.</p>
-            <div className="row center">
-              <button className="btn ghost" onClick={() => setConfirmQuit(false)}>
-                Gramy dalej
-              </button>
-              <button
-                className="btn danger"
-                onClick={() => {
-                  dispatch({ type: 'toLobby' })
-                  setConfirmQuit(false)
-                }}
-              >
-                Zgaś ognisko
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
-    </div>
-  )
+  return <Game c={c} ui={ui} setUi={setUi} onStart={start} onQuit={onQuit} />
 }
 
-function RulesModal({ onClose }: { onClose: () => void }) {
-  return (
-    <Modal onClose={onClose} wide>
-      <div className="rules">
-        <h3 className="h2">Jak się gra</h3>
-        <ol>
-          <li>
-            <b>Karty.</b> Każdy po kolei sprawdza swoją kartę. Wszyscy dostają to samo hasło — oprócz <span className="blood">impostora</span>,
-            który go nie zna (opcjonalnie widzi kategorię albo skojarzenie).
-          </li>
-          <li>
-            <b>Podpowiedzi.</b> Zaczyna losowa osoba, potem kolejka idzie w kółko. Podpowiedź wpisujesz na czacie albo mówisz na głos i klikasz
-            „dalej”. Podpowiedź nie może zawierać hasła.
-          </li>
-          <li>
-            <b>Zgadywanie.</b> Impostor w każdej chwili może się ujawnić i wpisać hasło — bez limitu czasu, ale tylko raz. Trafi — wygrywa.
-            Pudło — przegrywa.
-          </li>
-          <li>
-            <b>Głosowanie.</b> Po rundach głosujecie (tajnie po kolei albo wspólnie). Najwięcej głosów = wygnanie. Remis = impostor ucieka.
-          </li>
-          <li>
-            <b>Ostatnia szansa.</b> Złapany impostor może jeszcze zgadnąć hasło (jeśli włączone w zasadach).
-          </li>
-        </ol>
-        <p className="muted small">Jeśli impostor wygra… lepiej nie siedzieć przy ognisku.</p>
-        <button className="btn" onClick={onClose}>
-          Rozumiem
-        </button>
+function OnlineGame({ code, name, ui, setUi, onQuit }: ScreenProps & { code: string; name: string }) {
+  const { view, status, error, act, clearError } = useRoom(code, name)
+
+  useEffect(() => {
+    if (error && !error.fatal) {
+      sfx.error()
+      const t = setTimeout(clearError, 3500)
+      return () => clearTimeout(t)
+    }
+  }, [error, clearError])
+
+  const online = useMemo(() => new Set(view?.online ?? []), [view?.online])
+
+  if (error?.fatal) {
+    return (
+      <div className="app">
+        <Topbar ui={ui} setUi={setUi} onLogo={onQuit} />
+        <main className="center-screen">
+          <Plate tone="blood">
+            <h2 className="h2">Nie udało się dołączyć</h2>
+            <p>{error.message}</p>
+            <button className="btn" onClick={onQuit}>
+              Wróć do menu
+            </button>
+          </Plate>
+        </main>
       </div>
-    </Modal>
+    )
+  }
+
+  if (!view?.you) {
+    return (
+      <div className="app">
+        <Topbar ui={ui} setUi={setUi} onLogo={onQuit} />
+        <main className="center-screen">
+          <Plate>
+            <h2 className="h2">Rozpalamy ognisko…</h2>
+            <p className="muted">
+              {status === 'reconnecting' ? 'Nie mogę połączyć się z serwerem, próbuję ponownie…' : `Łączenie z pokojem ${code}…`}
+            </p>
+            <button className="btn ghost small" onClick={onQuit}>
+              Anuluj
+            </button>
+          </Plate>
+        </main>
+      </div>
+    )
+  }
+
+  const c: Ctrl = {
+    s: view.state,
+    act,
+    net: { me: view.you, hostId: view.hostId, online, code: view.code || code, status },
+  }
+
+  return (
+    <>
+      <Game c={c} ui={ui} setUi={setUi} onStart={() => act({ type: 'start' } as Action)} onQuit={onQuit} />
+      {error && !error.fatal && <div className="toast">{error.message}</div>}
+      {status !== 'open' && <div className="toast warn">Utracono połączenie — łączę ponownie…</div>}
+    </>
   )
 }

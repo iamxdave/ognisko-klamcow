@@ -63,6 +63,8 @@ export interface GameState {
   clues: Clue[]
   revealIndex: number
   revealOpen: boolean
+  /** tryb online: kto juz obejrzal karte */
+  ready: string[]
   votes: Record<string, string>
   eliminatedId: string | null
   outcome: Outcome | null
@@ -79,6 +81,8 @@ export type Action =
   | { type: 'start'; card: WordCard; impostorId: string; order: string[] }
   | { type: 'revealOpen' }
   | { type: 'revealNext' }
+  | { type: 'revealReady'; playerId: string }
+  | { type: 'forceVotes' }
   | { type: 'clue'; text: string | null }
   | { type: 'extraRound' }
   | { type: 'startVoting' }

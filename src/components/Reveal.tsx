@@ -1,7 +1,8 @@
-import { useState, type Dispatch } from 'react'
-import type { Action, GameState, Player } from '../game/types'
+import { useState } from 'react'
+import type { GameState, Player } from '../game/types'
 import { sfx } from '../audio/sfx'
 import { Avatar, Modal } from './ui'
+import { isHost, nameOf, type Ctrl } from './ctrl'
 
 export function RoleCard({ s, player }: { s: GameState; player: Player }) {
   const card = s.card!
@@ -11,12 +12,12 @@ export function RoleCard({ s, player }: { s: GameState; player: Player }) {
         <div className="role-kicker">Twoja rola</div>
         <div className="role-title blood">JESTEŚ IMPOSTOREM</div>
         <p>Nie znasz hasła. Słuchaj podpowiedzi, wtop się w tłum i spróbuj je odgadnąć.</p>
-        {s.settings.hintMode !== 'none' && (
+        {s.settings.hintMode !== 'none' && card.category && (
           <div className="role-hint">
             <div>
               Kategoria: <b>{card.category}</b>
             </div>
-            {s.settings.hintMode === 'word' && (
+            {s.settings.hintMode === 'word' && card.hint && (
               <div>
                 Skojarzenie: <b>{card.hint}</b>
               </div>
@@ -37,7 +38,9 @@ export function RoleCard({ s, player }: { s: GameState; player: Player }) {
   )
 }
 
-export function RevealModal({ s, dispatch }: { s: GameState; dispatch: Dispatch<Action> }) {
+/** Tryb lokalny: urządzenie przechodzi z rąk do rąk. */
+export function RevealModal({ c }: { c: Ctrl }) {
+  const { s, act } = c
   const player = s.players[s.revealIndex]
   if (!player) return null
   const last = s.revealIndex === s.players.length - 1
@@ -58,7 +61,7 @@ export function RevealModal({ s, dispatch }: { s: GameState; dispatch: Dispatch<
               onClick={() => {
                 // ten sam dźwięk dla wszystkich, żeby nie zdradzić impostora
                 sfx.reveal()
-                dispatch({ type: 'revealOpen' })
+                act({ type: 'revealOpen' })
               }}
             >
               Pokaż moją rolę
@@ -71,7 +74,7 @@ export function RevealModal({ s, dispatch }: { s: GameState; dispatch: Dispatch<
               className="btn big"
               onClick={() => {
                 sfx.click()
-                dispatch({ type: 'revealNext' })
+                act({ type: 'revealNext' })
               }}
             >
               {last ? 'Zapamiętane — zaczynamy! ▶' : 'Zapamiętane — ukryj i podaj dalej'}
@@ -83,9 +86,78 @@ export function RevealModal({ s, dispatch }: { s: GameState; dispatch: Dispatch<
   )
 }
 
-export function RecallModal({ s, onClose }: { s: GameState; onClose: () => void }) {
-  const [who, setWho] = useState<Player | null>(null)
+/** Tryb online: każdy ogląda swoją kartę u siebie. */
+export function OnlineReveal({ c }: { c: Ctrl }) {
+  const { s, act, net } = c
   const [open, setOpen] = useState(false)
+  const me = s.players.find((p) => p.id === net?.me)
+  if (!me || !net) return null
+  const ready = s.ready.includes(me.id)
+  const waiting = s.players.filter((p) => !s.ready.includes(p.id))
+  return (
+    <Modal>
+      <div className="reveal">
+        {!ready && !open && (
+          <>
+            <Avatar color={me.color} size={64} />
+            <div className="reveal-name">{me.name}</div>
+            <p>Karty rozdane. Zasłoń ekran i sprawdź swoją rolę.</p>
+            <button
+              className="btn big"
+              onClick={() => {
+                sfx.reveal()
+                setOpen(true)
+              }}
+            >
+              Pokaż moją kartę
+            </button>
+          </>
+        )}
+        {!ready && open && (
+          <>
+            <RoleCard s={s} player={me} />
+            <button
+              className="btn big"
+              onClick={() => {
+                sfx.click()
+                act({ type: 'revealReady', playerId: me.id })
+              }}
+            >
+              Zapamiętane — gotowe ✓
+            </button>
+          </>
+        )}
+        {ready && (
+          <>
+            <h3 className="h2">Gotowe ✓</h3>
+            <p>Czekamy, aż wszyscy obejrzą karty:</p>
+            <div className="waiting">
+              {waiting.map((p) => (
+                <span key={p.id} className={net.online.has(p.id) ? '' : 'offline'}>
+                  <Avatar color={p.color} size={16} /> {p.name}
+                </span>
+              ))}
+            </div>
+            {isHost(c) && (
+              <button
+                className="btn ghost small"
+                onClick={() => waiting.forEach((p) => act({ type: 'revealReady', playerId: p.id }))}
+              >
+                Nie czekaj — zaczynamy
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+export function RecallModal({ c, onClose }: { c: Ctrl; onClose: () => void }) {
+  const { s, net } = c
+  const meP = net ? s.players.find((p) => p.id === net.me) ?? null : null
+  const [who, setWho] = useState<Player | null>(meP)
+  const [open, setOpen] = useState(!!meP)
   return (
     <Modal onClose={onClose}>
       <div className="reveal">
@@ -105,7 +177,7 @@ export function RecallModal({ s, onClose }: { s: GameState; onClose: () => void 
           <>
             <Avatar color={who.color} size={64} />
             <div className="reveal-name">{who.name}</div>
-            <p className="muted small">Tylko {who.name} patrzy na ekran.</p>
+            <p className="muted small">Tylko {nameOf(c, who.id)} patrzy na ekran.</p>
             <button className="btn big" onClick={() => setOpen(true)}>
               Pokaż
             </button>

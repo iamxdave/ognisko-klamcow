@@ -1,7 +1,7 @@
-import type { Dispatch } from 'react'
-import type { Action, GameState } from '../game/types'
+import type { GameState } from '../game/types'
 import { ChatLog } from './Clues'
 import { Avatar, Plate } from './ui'
+import { isHost, nameOf, type Ctrl } from './ctrl'
 
 export function reasonText(s: GameState): string {
   const o = s.outcome
@@ -43,7 +43,8 @@ export function EndingPanel({ s, onSkip }: { s: GameState; onSkip: () => void })
   )
 }
 
-export function ResultsPanel({ s, dispatch, onNext }: { s: GameState; dispatch: Dispatch<Action>; onNext: () => void }) {
+export function ResultsPanel({ c, onNext }: { c: Ctrl; onNext: () => void }) {
+  const { s, act, net } = c
   const o = s.outcome!
   const crew = o.winner === 'crew'
   const byId = new Map(s.players.map((p) => [p.id, p]))
@@ -78,14 +79,18 @@ export function ResultsPanel({ s, dispatch, onNext }: { s: GameState; dispatch: 
               })}
           </ul>
         )}
-        <div className="row wrap">
-          <button className="btn big" onClick={onNext}>
-            Kolejna gra ▶
-          </button>
-          <button className="btn ghost" onClick={() => dispatch({ type: 'toLobby' })}>
-            Gracze i zasady
-          </button>
-        </div>
+        {isHost(c) ? (
+          <div className="row wrap">
+            <button className="btn big" onClick={onNext}>
+              Kolejna gra ▶
+            </button>
+            <button className="btn ghost" onClick={() => act({ type: 'toLobby' })}>
+              Gracze i zasady
+            </button>
+          </div>
+        ) : (
+          <p className="muted small">Czekamy, aż {nameOf(c, net?.hostId)} rozpocznie kolejną grę…</p>
+        )}
       </Plate>
 
       <Plate>

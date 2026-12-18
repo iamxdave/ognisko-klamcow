@@ -20,11 +20,13 @@ interface Props {
   onPick?: (id: string) => void
   onEnd?: () => void
   crt?: boolean
+  meId?: string | null
+  hideTags?: boolean
 }
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`
 
-export function Stage({ players, turnId, impostorId, mode, instant, markedId = null, bubble, pickable, onPick, onEnd, crt }: Props) {
+export function Stage({ players, turnId, impostorId, mode, instant, markedId = null, bubble, pickable, onPick, onEnd, crt, meId, hideTags }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rendererRef = useRef<ForestRenderer | null>(null)
   const [hoverId, setHoverId] = useState<string | null>(null)
@@ -50,7 +52,7 @@ export function Stage({ players, turnId, impostorId, mode, instant, markedId = n
   })
 
   const pos = layout(players.length)
-  const showTags = mode === 'idle'
+  const showTags = mode === 'idle' && !hideTags
   const bubbleIdx = bubble ? players.findIndex((p) => p.id === bubble.playerId) : -1
 
 
@@ -63,7 +65,7 @@ export function Stage({ players, turnId, impostorId, mode, instant, markedId = n
             players.map((p, i) => (
               <div
                 key={p.id}
-                className={`tag${p.id === turnId ? ' turn' : ''}${p.id === markedId ? ' marked' : ''}`}
+                className={`tag${p.id === turnId ? ' turn' : ''}${p.id === markedId ? ' marked' : ''}${p.id === meId ? ' me' : ''}`}
                 style={{ left: pct(pos[i].x, W), top: pct(pos[i].y + 2, H) }}
               >
                 {p.name}

@@ -28,6 +28,7 @@ export function initialState(): GameState {
     clues: [],
     revealIndex: 0,
     revealOpen: false,
+    ready: [],
     votes: {},
     eliminatedId: null,
     outcome: null,
@@ -83,11 +84,11 @@ function resolveVotes(s: GameState, votes: Record<string, string>): GameState {
 export function reducer(s: GameState, a: Action): GameState {
   switch (a.type) {
     case 'addPlayer': {
-      if (s.phase !== 'lobby' || s.players.length >= MAX_PLAYERS) return s
+      if ((s.phase !== 'lobby' && s.phase !== 'results') || s.players.length >= MAX_PLAYERS) return s
       return { ...s, players: [...s.players, { id: a.id, name: a.name, color: a.color, score: 0 }] }
     }
     case 'removePlayer':
-      if (s.phase !== 'lobby') return s
+      if (s.phase !== 'lobby' && s.phase !== 'results') return s
       return { ...s, players: s.players.filter((p) => p.id !== a.id) }
     case 'renamePlayer':
       return { ...s, players: s.players.map((p) => (p.id === a.id ? { ...p, name: a.name } : p)) }
@@ -118,6 +119,7 @@ export function reducer(s: GameState, a: Action): GameState {
         clues: [],
         revealIndex: 0,
         revealOpen: false,
+        ready: [],
         votes: {},
         eliminatedId: null,
         outcome: null,
@@ -131,6 +133,12 @@ export function reducer(s: GameState, a: Action): GameState {
       if (s.phase !== 'reveal') return s
       if (s.revealIndex + 1 >= s.players.length) return { ...s, phase: 'clues', revealOpen: false }
       return { ...s, revealIndex: s.revealIndex + 1, revealOpen: false }
+    }
+    case 'revealReady': {
+      if (s.phase !== 'reveal' || s.ready.includes(a.playerId)) return s
+      const ready = [...s.ready, a.playerId]
+      if (s.players.every((p) => ready.includes(p.id))) return { ...s, ready, phase: 'clues' }
+      return { ...s, ready }
     }
     case 'clue': {
       if (s.phase !== 'clues' || s.cluesDone) return s
@@ -158,6 +166,9 @@ export function reducer(s: GameState, a: Action): GameState {
       if (Object.keys(votes).length >= s.players.length) return resolveVotes(s, votes)
       return { ...s, votes }
     }
+    case 'forceVotes':
+      if (s.phase !== 'voting' || Object.keys(s.votes).length === 0) return s
+      return resolveVotes(s, s.votes)
     case 'openVote':
       if (s.phase !== 'voting') return s
       return resolveVotes(s, { __group: a.targetId })
@@ -187,29 +198,5 @@ export function reducer(s: GameState, a: Action): GameState {
       return { ...s, phase: 'lobby', revealOpen: false }
     case 'resetScores':
       return { ...s, players: s.players.map((p) => ({ ...p, score: 0 })) }
-  }
-}
-
-const STORAGE_KEY = 'ognisko-klamcow:state:v1'
-
-export function loadState(): GameState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return initialState()
-    const parsed = { ...initialState(), ...JSON.parse(raw) } as GameState
-    parsed.settings = { ...defaultSettings, ...parsed.settings }
-    if (parsed.phase === 'ending') parsed.phase = 'results'
-    if (parsed.phase === 'reveal') parsed.revealOpen = false
-    return parsed
-  } catch {
-    return initialState()
-  }
-}
-
-export function saveState(s: GameState) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(s))
-  } catch {
-    /* brak miejsca / tryb prywatny */
   }
 }
