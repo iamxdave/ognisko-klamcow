@@ -22,11 +22,13 @@ interface Props {
   crt?: boolean
   meId?: string | null
   hideTags?: boolean
+  /** podpowiedź gracza w tej rundzie — pokazywana po najechaniu */
+  peek?: Record<string, string>
 }
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`
 
-export function Stage({ players, turnId, impostorId, mode, instant, markedId = null, bubble, pickable, onPick, onEnd, crt, meId, hideTags }: Props) {
+export function Stage({ players, turnId, impostorId, mode, instant, markedId = null, bubble, pickable, onPick, onEnd, crt, meId, hideTags, peek }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rendererRef = useRef<ForestRenderer | null>(null)
   const [hoverId, setHoverId] = useState<string | null>(null)
@@ -45,7 +47,7 @@ export function Stage({ players, turnId, impostorId, mode, instant, markedId = n
       impostorId,
       mode,
       instant,
-      hoverId: pickable ? hoverId : null,
+      hoverId: pickable || peek ? hoverId : null,
       markedId,
       onEnd,
     })
@@ -53,6 +55,7 @@ export function Stage({ players, turnId, impostorId, mode, instant, markedId = n
 
   const pos = layout(players.length)
   const showTags = mode === 'idle' && !hideTags
+  const peekIdx = hoverId ? players.findIndex((p) => p.id === hoverId) : -1
   const bubbleIdx = bubble ? players.findIndex((p) => p.id === bubble.playerId) : -1
 
 
@@ -71,21 +74,30 @@ export function Stage({ players, turnId, impostorId, mode, instant, markedId = n
                 {p.name}
               </div>
             ))}
-          {pickable &&
+          {mode === 'idle' &&
+            (pickable || peek) &&
             players.map((p, i) => (
               <button
                 key={p.id}
-                className="pick"
+                className={`pick${pickable ? ' can' : ''}`}
                 aria-label={`Wskaż: ${p.name}`}
                 style={{ left: pct(pos[i].x, W), top: pct(pos[i].y + 1, H) }}
                 onMouseEnter={() => setHoverId(p.id)}
                 onMouseLeave={() => setHoverId((h) => (h === p.id ? null : h))}
                 onFocus={() => setHoverId(p.id)}
                 onBlur={() => setHoverId(null)}
-                onClick={() => onPick?.(p.id)}
+                onClick={() => (pickable ? onPick?.(p.id) : setHoverId(p.id))}
               />
             ))}
-          {bubble && bubbleIdx >= 0 && mode === 'idle' && (
+          {peek && hoverId && peekIdx >= 0 && mode === 'idle' && (
+            <div
+              className="bubble peek"
+              style={{ left: `clamp(14%, ${pct(pos[peekIdx].x, W)}, 86%)`, top: pct(pos[peekIdx].y - 25, H) }}
+            >
+              <b>{players[peekIdx].name}:</b> {peek[hoverId] ?? 'jeszcze nic'}
+            </div>
+          )}
+          {bubble && bubbleIdx >= 0 && mode === 'idle' && !(peek && hoverId) && (
             <div
               key={bubble.key}
               className="bubble"

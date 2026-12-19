@@ -82,9 +82,11 @@ function drawPine(g: CanvasRenderingContext2D, cx: number, base: number, h: numb
 
 const HORIZON = 82
 
-function buildBackground(): HTMLCanvasElement {
+function buildBackground(): { bg: HTMLCanvasElement; trees: HTMLCanvasElement } {
   const c = makeCanvas(W, H)
   const g = c.getContext('2d')!
+  const trees = makeCanvas(W, H)
+  const tg = trees.getContext('2d')!
   const r = rng(1337)
 
   const sky = ['#03040a', '#050814', '#080d1f', '#0c142b', '#121d3a']
@@ -143,10 +145,10 @@ function buildBackground(): HTMLCanvasElement {
   }
 
   for (let x = -6; x < W + 6; x += 4 + Math.floor(r() * 5)) {
-    drawPine(g, x, HORIZON - 2 + Math.floor(r() * 3), 16 + Math.floor(r() * 18), '#0b1526')
+    drawPine(tg, x, HORIZON - 2 + Math.floor(r() * 3), 16 + Math.floor(r() * 18), '#0b1526')
   }
   for (let x = -8; x < W + 8; x += 7 + Math.floor(r() * 8)) {
-    drawPine(g, x, HORIZON + 4 + Math.floor(r() * 4), 26 + Math.floor(r() * 32), '#07100d', '#0f2219')
+    drawPine(tg, x, HORIZON + 4 + Math.floor(r() * 4), 26 + Math.floor(r() * 32), '#07100d', '#0f2219')
   }
 
   // ziemia
@@ -199,7 +201,7 @@ function buildBackground(): HTMLCanvasElement {
     g.fillStyle = '#5a3a22'
     g.fillRect(FIRE.x - 6 + i, FIRE.y + 1 - Math.floor(i / 4), 2, 1)
   }
-  return c
+  return { bg: c, trees }
 }
 
 function buildForeground(): HTMLCanvasElement {
@@ -242,6 +244,29 @@ function buildFog(): HTMLCanvasElement {
         if (e < 1 && bayer(px, py) < (1 - e) * 0.8) g.fillRect(((px % W) + W) % W, py, 1, 1)
       }
     }
+  }
+  return c
+}
+
+function buildCloud(): HTMLCanvasElement {
+  const c = makeCanvas(60, 14)
+  const g = c.getContext('2d')!
+  const r = rng(21)
+  for (let k = 0; k < 9; k++) {
+    const cx = 8 + r() * 44
+    const cy = 5 + r() * 5
+    const rx = 6 + r() * 10
+    const ry = 2 + r() * 3
+    for (let y = -ry; y <= ry; y++)
+      for (let x = -rx; x <= rx; x++) {
+        const e = (x / rx) ** 2 + (y / ry) ** 2
+        const px = Math.round(cx + x)
+        const py = Math.round(cy + y)
+        if (e < 1 && bayer(px, py) < (1 - e) * 1.4) {
+          g.fillStyle = y < -ry / 3 ? '#2a3456' : '#161d33'
+          g.fillRect(px, py, 1, 1)
+        }
+      }
   }
   return c
 }
@@ -289,7 +314,9 @@ const FLAME_RED = ['#ffe3ea', '#ff4d6d', '#c9184a', '#6a0a2a', '#22060f']
 
 export class ForestRenderer {
   private g: CanvasRenderingContext2D
-  private bg = buildBackground()
+  private background = buildBackground()
+  private bg = this.background.bg
+  private trees = this.background.trees
   private fg = buildForeground()
   private fog = buildFog()
   private masks = new Map<number, HTMLCanvasElement>()
@@ -318,6 +345,41 @@ export class ForestRenderer {
   private raf = 0
   private last = 0
   private now = 0
+  private star: { x: number; y: number; vx: number; vy: number; life: number } | null = null
+  private twinkles = Array.from({ length: 24 }, () => ({ x: Math.floor(Math.random() * W), y: Math.floor(Math.random() * 60), ph: Math.random() * 9 }))
+  private cloud = buildCloud()
+
+  private drawSky(now: number, dt: number) {
+    const g = this.g
+    for (const t of this.twinkles) {
+      const b = Math.sin(now / 500 + t.ph * 7)
+      if (b < 0.6) continue
+      g.fillStyle = `rgba(235,240,255,${(b - 0.85) * 2.2})`
+      g.fillRect(t.x, t.y, 1, 1)
+      if (b > 0.95) {
+        g.fillRect(t.x - 1, t.y, 3, 1)
+        g.fillRect(t.x, t.y - 1, 1, 3)
+      }
+    }
+    if (!this.star && Math.random() < 0.004 * dt)
+      this.star = { x: 20 + Math.random() * 220, y: 4 + Math.random() * 20, vx: 2 + Math.random() * 1.5, vy: 0.8 + Math.random() * 0.6, life: 0 }
+    const s = this.star
+    if (s) {
+      s.life += dt
+      s.x += s.vx * dt
+      s.y += s.vy * dt
+      for (let i = 0; i < 9; i++) {
+        g.fillStyle = `rgba(255,250,220,${(1 - i / 9) * Math.max(0, 1 - s.life / 40)})`
+        g.fillRect(Math.round(s.x - s.vx * i * 0.6), Math.round(s.y - s.vy * i * 0.6), 1, 1)
+      }
+      if (s.life > 40 || s.y > 70) this.star = null
+    }
+    const cx = ((now / 260) % (W + 120)) - 60
+    g.globalAlpha = 0.75
+    g.drawImage(this.cloud, Math.round(cx), 14)
+    g.drawImage(this.cloud, Math.round(((now / 420 + 170) % (W + 120)) - 60), 26)
+    g.globalAlpha = 1
+  }
 
   constructor(canvas: HTMLCanvasElement) {
     canvas.width = W
@@ -639,6 +701,8 @@ export class ForestRenderer {
     g.fillStyle = '#000'
     g.fillRect(-8, -8, W + 16, H + 16)
     g.drawImage(this.bg, 0, 0)
+    this.drawSky(now, dt)
+    g.drawImage(this.trees, 0, 0)
 
     // krew pod ciałami
     for (const a of actors) {

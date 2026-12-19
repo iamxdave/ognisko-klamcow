@@ -1173,3 +1173,10 @@ fieldset.plain:disabled * {
     width: 54px;
   }
 }
+
+.pick { cursor: help; }
+.pick.can { cursor: pointer; }
+.bubble.peek { background: #1b160b; color: var(--enamel); box-shadow: 0 -3px 0 0 var(--lamp), 0 3px 0 0 var(--lamp), -3px 0 0 0 var(--lamp), 3px 0 0 0 var(--lamp); }
+.bubble.peek::after { background: var(--lamp); }
+.bubble.peek b { color: var(--lamp); }
+
