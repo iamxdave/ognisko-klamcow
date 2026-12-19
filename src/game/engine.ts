@@ -1,6 +1,6 @@
 import type { Action, GameState, Outcome, Settings, WordCard } from './types'
 import { isGuessCorrect } from './text'
-import { ALL_CATEGORY_IDS, CATEGORIES } from './words'
+import { ALL_CATEGORY_IDS, categoriesFor, customCategory } from './words'
 
 export const MIN_PLAYERS = 3
 export const MAX_PLAYERS = 12
@@ -11,6 +11,8 @@ export const defaultSettings: Settings = {
   voteMode: 'secret',
   lastChance: true,
   categories: ALL_CATEGORY_IDS,
+  lang: 'pl',
+  customWords: [],
 }
 
 export function initialState(): GameState {
@@ -43,8 +45,11 @@ export function initialState(): GameState {
  */
 export function createStartAction(s: GameState, rand: () => number = Math.random): Action | null {
   if (s.players.length < MIN_PLAYERS) return null
-  const cats = CATEGORIES.filter((c) => s.settings.categories.includes(c.id))
-  const pool: WordCard[] = (cats.length ? cats : CATEGORIES).flatMap((c) => c.words)
+  const lang = s.settings.lang ?? 'pl'
+  const custom = customCategory(s.settings.customWords ?? [], lang)
+  const all = custom ? [...categoriesFor(lang), custom] : categoriesFor(lang)
+  const cats = all.filter((c) => s.settings.categories.includes(c.id))
+  const pool: WordCard[] = (cats.length ? cats : categoriesFor(lang)).flatMap((c) => c.words)
   const fresh = pool.filter((w) => !s.usedWords.includes(w.word))
   const from = fresh.length ? fresh : pool
   const card = from[Math.floor(rand() * from.length)]

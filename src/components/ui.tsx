@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { avatarUrl } from '../scene/sprites'
+import { L } from '../i18n'
 
 export function Avatar({ color, size = 28, dead }: { color: number; size?: number; dead?: boolean }) {
   return (
@@ -23,7 +24,7 @@ export function Modal({ children, onClose, wide }: { children: ReactNode; onClos
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal="true">
         {onClose && (
-          <button className="modal-x" onClick={onClose} aria-label="Zamknij">
+          <button className="modal-x" onClick={onClose} aria-label={L('Zamknij', 'Close')}>
             ✕
           </button>
         )}

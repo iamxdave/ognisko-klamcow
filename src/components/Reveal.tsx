@@ -3,37 +3,50 @@ import type { GameState, Player } from '../game/types'
 import { sfx } from '../audio/sfx'
 import { Avatar, Modal } from './ui'
 import { isHost, nameOf, type Ctrl } from './ctrl'
+import { L } from '../i18n'
 
 export function RoleCard({ s, player }: { s: GameState; player: Player }) {
   const card = s.card!
   if (player.id === s.impostorId) {
     return (
       <div className="role role-imp">
-        <div className="role-kicker">Twoja rola</div>
-        <div className="role-title blood">JESTEŚ IMPOSTOREM</div>
-        <p>Nie znasz hasła. Słuchaj podpowiedzi, wtop się w tłum i spróbuj je odgadnąć.</p>
+        <div className="role-kicker">{L('Twoja rola', 'Your role')}</div>
+        <div className="role-title blood">{L('JESTEŚ IMPOSTOREM', 'YOU ARE THE IMPOSTOR')}</div>
+        <p>{L('Nie znasz hasła. Słuchaj podpowiedzi, wtop się w tłum i spróbuj je odgadnąć.', 'You don’t know the word. Listen to the clues, blend in and try to guess it.')}</p>
         {s.settings.hintMode !== 'none' && card.category && (
           <div className="role-hint">
             <div>
-              Kategoria: <b>{card.category}</b>
+              {L('Kategoria', 'Category')}: <b>{card.category}</b>
             </div>
             {s.settings.hintMode === 'word' && card.hint && (
               <div>
-                Skojarzenie: <b>{card.hint}</b>
+                {L('Skojarzenie', 'Association')}: <b>{card.hint}</b>
               </div>
             )}
           </div>
         )}
-        <p className="muted small">W każdej chwili możesz kliknąć „Zgaduję hasło” — bez limitu czasu, ale masz jedną próbę.</p>
+        <p className="muted small">
+          {L(
+            'W każdej chwili możesz kliknąć „Zgaduję hasło” — bez limitu czasu, ale masz jedną próbę.',
+            'You can click “I’ll guess the word” at any moment — no time limit, but you get one try.',
+          )}
+        </p>
       </div>
     )
   }
   return (
     <div className="role">
-      <div className="role-kicker">Hasło</div>
+      <div className="role-kicker">{L('Hasło', 'Secret word')}</div>
       <div className="role-word">{card.word}</div>
-      <div className="muted">Kategoria: {card.category}</div>
-      <p className="small">Dawaj podpowiedzi tak, żeby swoi Cię rozpoznali, ale impostor nie zgadł hasła.</p>
+      <div className="muted">
+        {L('Kategoria', 'Category')}: {card.category}
+      </div>
+      <p className="small">
+        {L(
+          'Dawaj podpowiedzi tak, żeby swoi Cię rozpoznali, ale impostor nie zgadł hasła.',
+          'Give clues so your team recognises you, but the impostor can’t guess the word.',
+        )}
+      </p>
     </div>
   )
 }
@@ -48,14 +61,14 @@ export function RevealModal({ c }: { c: Ctrl }) {
     <Modal>
       <div className="reveal">
         <div className="muted small">
-          Karta {s.revealIndex + 1} z {s.players.length}
+          {L(`Karta ${s.revealIndex + 1} z ${s.players.length}`, `Card ${s.revealIndex + 1} of ${s.players.length}`)}
         </div>
         {!s.revealOpen ? (
           <>
             <Avatar color={player.color} size={64} />
-            <p>Przekaż urządzenie graczowi</p>
+            <p>{L('Przekaż urządzenie graczowi', 'Pass the device to')}</p>
             <div className="reveal-name">{player.name}</div>
-            <p className="muted small">Upewnij się, że nikt inny nie patrzy na ekran.</p>
+            <p className="muted small">{L('Upewnij się, że nikt inny nie patrzy na ekran.', 'Make sure nobody else is looking at the screen.')}</p>
             <button
               className="btn big"
               onClick={() => {
@@ -64,7 +77,7 @@ export function RevealModal({ c }: { c: Ctrl }) {
                 act({ type: 'revealOpen' })
               }}
             >
-              Pokaż moją rolę
+              {L('Pokaż moją rolę', 'Show my role')}
             </button>
           </>
         ) : (
@@ -77,7 +90,7 @@ export function RevealModal({ c }: { c: Ctrl }) {
                 act({ type: 'revealNext' })
               }}
             >
-              {last ? 'Zapamiętane — zaczynamy! ▶' : 'Zapamiętane — ukryj i podaj dalej'}
+              {last ? L('Zapamiętane — zaczynamy! ▶', 'Got it — let’s start! ▶') : L('Zapamiętane — ukryj i podaj dalej', 'Got it — hide and pass on')}
             </button>
           </>
         )}
@@ -101,7 +114,7 @@ export function OnlineReveal({ c }: { c: Ctrl }) {
           <>
             <Avatar color={me.color} size={64} />
             <div className="reveal-name">{me.name}</div>
-            <p>Karty rozdane. Zasłoń ekran i sprawdź swoją rolę.</p>
+            <p>{L('Karty rozdane. Zasłoń ekran i sprawdź swoją rolę.', 'Cards are dealt. Cover your screen and check your role.')}</p>
             <button
               className="btn big"
               onClick={() => {
@@ -109,7 +122,7 @@ export function OnlineReveal({ c }: { c: Ctrl }) {
                 setOpen(true)
               }}
             >
-              Pokaż moją kartę
+              {L('Pokaż moją kartę', 'Show my card')}
             </button>
           </>
         )}
@@ -123,14 +136,14 @@ export function OnlineReveal({ c }: { c: Ctrl }) {
                 act({ type: 'revealReady', playerId: me.id })
               }}
             >
-              Zapamiętane — gotowe ✓
+              {L('Zapamiętane — gotowe ✓', 'Got it — ready ✓')}
             </button>
           </>
         )}
         {ready && (
           <>
-            <h3 className="h2">Gotowe ✓</h3>
-            <p>Czekamy, aż wszyscy obejrzą karty:</p>
+            <h3 className="h2">{L('Gotowe ✓', 'Ready ✓')}</h3>
+            <p>{L('Czekamy, aż wszyscy obejrzą karty:', 'Waiting for everyone to see their cards:')}</p>
             <div className="waiting">
               {waiting.map((p) => (
                 <span key={p.id} className={net.online.has(p.id) ? '' : 'offline'}>
@@ -143,7 +156,7 @@ export function OnlineReveal({ c }: { c: Ctrl }) {
                 className="btn ghost small"
                 onClick={() => waiting.forEach((p) => act({ type: 'revealReady', playerId: p.id }))}
               >
-                Nie czekaj — zaczynamy
+                {L('Nie czekaj — zaczynamy', 'Don’t wait — start')}
               </button>
             )}
           </>
@@ -163,7 +176,7 @@ export function RecallModal({ c, onClose }: { c: Ctrl; onClose: () => void }) {
       <div className="reveal">
         {!who ? (
           <>
-            <h3 className="h2">Kto chce zerknąć na swoją kartę?</h3>
+            <h3 className="h2">{L('Kto chce zerknąć na swoją kartę?', 'Who wants to peek at their card?')}</h3>
             <div className="pick-grid">
               {s.players.map((p) => (
                 <button key={p.id} className="pick-card" onClick={() => setWho(p)}>
@@ -177,16 +190,16 @@ export function RecallModal({ c, onClose }: { c: Ctrl; onClose: () => void }) {
           <>
             <Avatar color={who.color} size={64} />
             <div className="reveal-name">{who.name}</div>
-            <p className="muted small">Tylko {nameOf(c, who.id)} patrzy na ekran.</p>
+            <p className="muted small">{L(`Tylko ${nameOf(c, who.id)} patrzy na ekran.`, `Only ${nameOf(c, who.id)} looks at the screen.`)}</p>
             <button className="btn big" onClick={() => setOpen(true)}>
-              Pokaż
+              {L('Pokaż', 'Show')}
             </button>
           </>
         ) : (
           <>
             <RoleCard s={s} player={who} />
             <button className="btn big" onClick={onClose}>
-              Ukryj
+              {L('Ukryj', 'Hide')}
             </button>
           </>
         )}

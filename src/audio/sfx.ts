@@ -1,5 +1,8 @@
 let ac: AudioContext | null = null
 let master: GainNode | null = null
+/** efekty i odgłosy lasu (bez muzyki) — osobna głośność */
+let fx: GainNode | null = null
+let fxVol = 0.8
 let noiseBuf: AudioBuffer | null = null
 let enabled = true
 let ambienceTimer: number | undefined
@@ -14,6 +17,9 @@ function ctx(): AudioContext | null {
     master = ac.createGain()
     master.gain.value = 0.55
     master.connect(ac.destination)
+    fx = ac.createGain()
+    fx.gain.value = fxVol
+    fx.connect(master)
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate)
     const d = noiseBuf.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
@@ -33,7 +39,7 @@ function tone(freq: number, dur: number, type: OscillatorType = 'square', vol = 
   if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur)
   g.gain.setValueAtTime(vol, t)
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-  o.connect(g).connect(master)
+  o.connect(g).connect(fx!)
   o.start(t)
   o.stop(t + dur + 0.05)
 }
@@ -51,7 +57,7 @@ function noise(dur: number, vol = 0.1, freq = 1200, type: BiquadFilterType = 'ba
   const g = a.createGain()
   g.gain.setValueAtTime(vol, t)
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-  src.connect(f).connect(g).connect(master)
+  src.connect(f).connect(g).connect(fx!)
   src.start(t, Math.random())
   src.stop(t + dur + 0.05)
 }
@@ -86,6 +92,41 @@ export const sfx = {
     noise(0.6, 0.22, 700, 'lowpass', 0, 150)
     tone(320, 0.5, 'triangle', 0.06, 60)
   },
+  /** klatka spada na ziemię */
+  thud: () => {
+    tone(95, 0.35, 'sine', 0.14, 38)
+    noise(0.3, 0.22, 380, 'lowpass', 0, 120)
+    noise(0.08, 0.1, 2200, 'bandpass', 0.02)
+  },
+  /** potwór szarpie pręty klatki */
+  rattle: () => {
+    noise(0.05, 0.09, 1700, 'bandpass')
+    noise(0.05, 0.08, 1400, 'bandpass', 0.09)
+    tone(180, 0.08, 'square', 0.02, 120, 0.04)
+  },
+  /** podmuch wiatru; tylko gdy dźwięk już działa (bez tworzenia AudioContext przed gestem gracza) */
+  wind: () => {
+    if (!ac) return
+    const a = ctx()
+    if (!a || !master || !noiseBuf) return
+    const t = a.currentTime
+    const src = a.createBufferSource()
+    src.buffer = noiseBuf
+    src.loop = true
+    const f = a.createBiquadFilter()
+    f.type = 'bandpass'
+    f.Q.value = 0.9
+    f.frequency.setValueAtTime(260, t)
+    f.frequency.linearRampToValueAtTime(720, t + 1.4)
+    f.frequency.linearRampToValueAtTime(300, t + 3.2)
+    const g = a.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.linearRampToValueAtTime(0.06, t + 1.3)
+    g.gain.linearRampToValueAtTime(0.0001, t + 3.2)
+    src.connect(f).connect(g).connect(fx!)
+    src.start(t, Math.random())
+    src.stop(t + 3.3)
+  },
   win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.2, 'square', 0.045, undefined, i * 0.12)),
   lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.3, 'square', 0.045, undefined, i * 0.2)),
 }
@@ -109,7 +150,7 @@ function startAmbience() {
   lfo.frequency.value = 0.08
   lfoGain.gain.value = 0.018
   lfo.connect(lfoGain).connect(gain.gain)
-  src.connect(f).connect(gain).connect(master)
+  src.connect(f).connect(gain).connect(fx!)
   src.start()
   lfo.start()
   wind = { src, gain }
@@ -209,6 +250,11 @@ export function setMusic(on: boolean, volume: number) {
   if (musicGain && ac) musicGain.gain.setTargetAtTime(volume * 0.9, ac.currentTime, 0.1)
   if (on && enabled && ac) startMusic()
   else if (!on || !enabled) stopMusic()
+}
+
+export function setSfxVolume(volume: number) {
+  fxVol = volume
+  if (fx && ac) fx.gain.setTargetAtTime(volume, ac.currentTime, 0.05)
 }
 
 export function setSoundEnabled(on: boolean) {

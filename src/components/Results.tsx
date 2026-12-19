@@ -2,6 +2,7 @@ import type { GameState } from '../game/types'
 import { ChatLog } from './Clues'
 import { Avatar, Plate } from './ui'
 import { isHost, nameOf, type Ctrl } from './ctrl'
+import { L } from '../i18n'
 
 export function reasonText(s: GameState): string {
   const o = s.outcome
@@ -10,21 +11,30 @@ export function reasonText(s: GameState): string {
   const imp = name(s.impostorId)
   switch (o.reason) {
     case 'impostorCaught':
-      return `Zdemaskowaliście impostora — to był(a) ${imp}.`
+      return L(`Zdemaskowaliście impostora — to był(a) ${imp}.`, `You unmasked the impostor — it was ${imp}.`)
     case 'lastChanceWrong':
       return o.guess
-        ? `Impostor (${imp}) został złapany i nie trafił hasła — strzelał: „${o.guess}”.`
-        : `Impostor (${imp}) został złapany i poddał się bez walki.`
+        ? L(
+            `Impostor (${imp}) został złapany i nie trafił hasła — strzelał: „${o.guess}”.`,
+            `The impostor (${imp}) was caught and missed the word — they guessed “${o.guess}”.`,
+          )
+        : L(`Impostor (${imp}) został złapany i poddał się bez walki.`, `The impostor (${imp}) was caught and gave up without a fight.`)
     case 'lastChanceRight':
-      return `Impostor (${imp}) został złapany, ale w ostatniej chwili odgadł hasło: „${o.guess}”!`
+      return L(
+        `Impostor (${imp}) został złapany, ale w ostatniej chwili odgadł hasło: „${o.guess}”!`,
+        `The impostor (${imp}) was caught, but guessed the word at the last moment: “${o.guess}”!`,
+      )
     case 'innocentVoted':
-      return `Wygnaliście niewinną osobę: ${name(o.eliminatedId)}. Impostorem był(a) ${imp}.`
+      return L(
+        `Wygnaliście niewinną osobę: ${name(o.eliminatedId)}. Impostorem był(a) ${imp}.`,
+        `You banished an innocent person: ${name(o.eliminatedId)}. The impostor was ${imp}.`,
+      )
     case 'tie':
-      return `Remis w głosowaniu. Impostor (${imp}) wymknął się w ciemność…`
+      return L(`Remis w głosowaniu. Impostor (${imp}) wymknął się w ciemność…`, `A tied vote. The impostor (${imp}) slipped away into the dark…`)
     case 'guessRight':
-      return `Impostor (${imp}) ujawnił się i odgadł hasło: „${o.guess}”.`
+      return L(`Impostor (${imp}) ujawnił się i odgadł hasło: „${o.guess}”.`, `The impostor (${imp}) revealed themselves and guessed the word: “${o.guess}”.`)
     case 'guessWrong':
-      return `Impostor (${imp}) ujawnił się, ale strzelił „${o.guess}” — pudło!`
+      return L(`Impostor (${imp}) ujawnił się, ale strzelił „${o.guess}” — pudło!`, `The impostor (${imp}) revealed themselves but guessed “${o.guess}” — wrong!`)
   }
 }
 
@@ -33,10 +43,10 @@ export function EndingPanel({ s, onSkip }: { s: GameState; onSkip: () => void })
   return (
     <div className="side-stack">
       <Plate tone={killing ? 'blood' : 'lamp'}>
-        <div className={`ending-title ${killing ? 'blood' : 'lamp'}`}>{killing ? 'Ognisko przygasa…' : 'Impostor zdemaskowany!'}</div>
+        <div className={`ending-title ${killing ? 'blood' : 'lamp'}`}>{killing ? L('Ognisko przygasa…', 'The fire is dying down…') : L('Impostor zdemaskowany!', 'Impostor unmasked!')}</div>
         <p>{reasonText(s)}</p>
         <button className="btn ghost wide" onClick={onSkip}>
-          Pomiń ▶▶
+          {L('Pomiń ▶▶', 'Skip ▶▶')}
         </button>
       </Plate>
     </div>
@@ -58,10 +68,10 @@ export function ResultsPanel({ c, onNext }: { c: Ctrl; onNext: () => void }) {
   return (
     <div className="side-stack">
       <Plate tone={crew ? 'lamp' : 'blood'}>
-        <div className={`win-title ${crew ? 'lamp' : 'blood'}`}>{crew ? 'WYGRYWA OGNISKO' : 'WYGRYWA IMPOSTOR'}</div>
+        <div className={`win-title ${crew ? 'lamp' : 'blood'}`}>{crew ? L('WYGRYWA OGNISKO', 'THE CAMPFIRE WINS') : L('WYGRYWA IMPOSTOR', 'THE IMPOSTOR WINS')}</div>
         <p>{reasonText(s)}</p>
         <div className="answer">
-          <div className="muted small">Hasło</div>
+          <div className="muted small">{L('Hasło', 'Secret word')}</div>
           <div className="role-word">{s.card?.word}</div>
           <div className="muted small">{s.card?.category}</div>
         </div>
@@ -82,19 +92,21 @@ export function ResultsPanel({ c, onNext }: { c: Ctrl; onNext: () => void }) {
         {isHost(c) ? (
           <div className="row wrap">
             <button className="btn big" onClick={onNext}>
-              Kolejna gra ▶
+              {L('Kolejna gra ▶', 'Next game ▶')}
             </button>
             <button className="btn ghost" onClick={() => act({ type: 'toLobby' })}>
-              Gracze i zasady
+              {L('Gracze i zasady', 'Players & rules')}
             </button>
           </div>
         ) : (
-          <p className="muted small">Czekamy, aż {nameOf(c, net?.hostId)} rozpocznie kolejną grę…</p>
+          <p className="muted small">
+            {L(`Czekamy, aż ${nameOf(c, net?.hostId)} rozpocznie kolejną grę…`, `Waiting for ${nameOf(c, net?.hostId)} to start the next game…`)}
+          </p>
         )}
       </Plate>
 
       <Plate>
-        <h2 className="h2">Punkty</h2>
+        <h2 className="h2">{L('Punkty', 'Points')}</h2>
         <ol className="ranking">
           {ranking.map((p) => (
             <li key={p.id}>
@@ -104,11 +116,16 @@ export function ResultsPanel({ c, onNext }: { c: Ctrl; onNext: () => void }) {
             </li>
           ))}
         </ol>
-        <p className="muted small">Wygrana ogniska: +1 dla każdego. Wygrana impostora: +2 (+3 za odgadnięcie hasła).</p>
+        <p className="muted small">
+          {L(
+            'Wygrana ogniska: +1 dla każdego. Wygrana impostora: +2 (+3 za odgadnięcie hasła).',
+            'Campfire win: +1 each. Impostor win: +2 (+3 for guessing the word).',
+          )}
+        </p>
       </Plate>
 
       <Plate>
-        <h2 className="h2">Podpowiedzi</h2>
+        <h2 className="h2">{L('Podpowiedzi', 'Clues')}</h2>
         <ChatLog s={s} />
       </Plate>
     </div>

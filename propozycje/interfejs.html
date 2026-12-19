@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Propozycje interfejsu · Ognisko Kłamców</title>
+    <script type="module">
+      import '@fontsource/jersey-10/400.css'
+      import '@fontsource/vt323/400.css'
+      import '/src/styles.css'
+    </script>
+    <style>
+      /* ---------- układ samego podglądu ---------- */
+      .wrap { padding: 18px 22px 40px; }
+      .wrap > h1 { font-family: 'Jersey 10', monospace; font-weight: 400; color: var(--lamp); margin: 0 0 4px; font-size: 34px; }
+      .wrap > p { color: var(--dim); margin: 0 0 18px; max-width: 900px; }
+      .cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 26px; align-items: start; }
+      .col { display: flex; flex-direction: column; gap: 18px; padding: 14px 12px 18px; }
+      .col-title { font-family: 'Jersey 10', monospace; font-size: 26px; color: var(--enamel); margin: 0; }
+      .col-note { font-size: 17px; color: var(--dim); margin: -12px 0 2px; min-height: 3.6em; }
+      .mini-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+      .mini-top .logo { font-size: 26px; cursor: default; }
+      .mini-top .logo-fire { width: 18px; height: 18px; }
+      .chat { min-height: 0; max-height: none; }
+
+      /* =====================================================================
+         A · MOSIĄDZ — między zieleń a żółć wchodzi trzeci, pośredni kolor:
+         oliwkowy mosiądz. Ramki, nity i drugorzędne elementy są w nim, więc
+         żółty nie „wyskakuje” z zieleni, tylko z niej wyrasta.
+         ===================================================================== */
+      .va {
+        --rim: #3e4a2b;
+        --rivet: #a58c47;
+        --dim: #8c907a;
+        --bone: #d8ccae;
+      }
+      .va .plate-lamp { --edge: #6e5a22; --rivet: #d1a24a; --face: #15130b; }
+      .va .h2 { text-shadow: 2px 2px 0 #2a2410; padding-bottom: 6px; background: linear-gradient(90deg, var(--lamp) 0 22px, #6e5a22 22px 60%, transparent) 0 100% / 100% 3px no-repeat; }
+      .va .btn.ghost { --lamp: #222c1c; --lamp-hi: #3c4a2c; --lamp-lo: #10160d; color: #e6d6a2; }
+      .va .seg { box-shadow: 0 0 0 3px #000, 0 0 0 5px #3e4a2b; }
+      .va .seg button { color: #9a9a7e; }
+      .va .chip { box-shadow: 0 0 0 2px #36402a; color: #9a9a7e; }
+      .va .chip.on { box-shadow: 0 0 0 2px #a58c47; color: var(--lamp-hi); background: #1d1a0d; }
+      .va .input { box-shadow: 0 0 0 3px #000, 0 0 0 5px #3e4a2b; }
+      .va .pill.dim { background: #2c3320; color: #e6d6a2; }
+      .va .chat-sep { color: #a58c47; }
+
+      /* =====================================================================
+         B · BLASK OGNISKA — tabliczki są oświetlone od dołu ciepłym światłem
+         ogniska (lekki bursztynowy poblask), ramka jaśniejsza u góry, ciemniejsza
+         u dołu. Żółte przyciski delikatnie świecą. Zieleń i żółć łączy światło.
+         ===================================================================== */
+      .vb .plate {
+        background:
+          linear-gradient(var(--rivet), var(--rivet)) 7px 7px / 4px 4px no-repeat,
+          linear-gradient(var(--rivet), var(--rivet)) calc(100% - 7px) 7px / 4px 4px no-repeat,
+          linear-gradient(var(--rivet), var(--rivet)) 7px calc(100% - 7px) / 4px 4px no-repeat,
+          linear-gradient(var(--rivet), var(--rivet)) calc(100% - 7px) calc(100% - 7px) / 4px 4px no-repeat,
+          linear-gradient(to top, rgba(242, 160, 60, 0.11), transparent 55%),
+          var(--face);
+        box-shadow:
+          0 0 0 3px #000,
+          inset 0 3px 0 0 #3c5444,
+          inset 3px 0 0 0 var(--edge),
+          inset -3px 0 0 0 var(--edge),
+          inset 0 -3px 0 0 #1c2a22,
+          inset 0 0 0 5px #000,
+          0 10px 0 -2px rgba(0, 0, 0, 0.55),
+          0 14px 30px -12px rgba(232, 105, 46, 0.22);
+      }
+      .vb .plate-lamp { --face: #15120a; }
+      .vb .plate-lamp { box-shadow: 0 0 0 3px #000, inset 0 3px 0 0 #8a6424, inset 3px 0 0 0 #6a4a18, inset -3px 0 0 0 #6a4a18, inset 0 -3px 0 0 #3a2a0e, inset 0 0 0 5px #000, 0 10px 0 -2px rgba(0,0,0,.55), 0 14px 30px -10px rgba(242,184,75,.28); }
+      .vb .h2 { text-shadow: 0 0 12px rgba(242, 184, 75, 0.35), 2px 2px 0 #2a1608; }
+      .vb .h2::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 10px 5px 0; background: var(--ember); box-shadow: 0 0 6px var(--ember); }
+      .vb .btn:not(.ghost):not(.danger) { box-shadow: 0 -3px 0 0 #000, 0 3px 0 0 #000, -3px 0 0 0 #000, 3px 0 0 0 #000, inset 0 -4px 0 0 var(--lamp-lo), inset 0 3px 0 0 var(--lamp-hi), 0 0 18px rgba(242, 184, 75, 0.28); }
+      .vb .btn.ghost { box-shadow: 0 -3px 0 0 #000, 0 3px 0 0 #000, -3px 0 0 0 #000, 3px 0 0 0 #000, inset 0 -4px 0 0 #0c1310, inset 0 3px 0 0 #34493c; }
+      .vb .chip.on { background: linear-gradient(to top, #2a2010, #1b160b); }
+      .vb .muted { color: #8d8a78; }
+
+      /* =====================================================================
+         C · MECH I BURSZTYN — zieleń przestaje być tylko tłem i staje się
+         drugim kolorem akcentu: zielony mech do rzeczy pomocniczych (zaznaczone
+         kategorie, drugie przyciski, etykiety), bursztyn do najważniejszych.
+         Czarne obwódki zastępuje głęboka zieleń, więc żółć „siedzi” w lesie.
+         ===================================================================== */
+      .vc {
+        --rim: #2f5a3c;
+        --rivet: #f2b84b;
+        --moss: #8fd18a;
+        --dim: #7f9a86;
+      }
+      .vc .plate { box-shadow: 0 0 0 3px #04100a, inset 0 0 0 3px var(--edge), inset 0 0 0 5px #04100a, 0 10px 0 -2px rgba(0, 0, 0, 0.55); }
+      .vc .plate-lamp { --edge: #6a4a18; --rivet: #8fd18a; }
+      .vc .h2 { padding-bottom: 6px; background: repeating-linear-gradient(90deg, var(--moss) 0 6px, transparent 6px 9px) 0 100% / 72px 3px no-repeat; }
+      .vc .btn { box-shadow: 0 -3px 0 0 #04100a, 0 3px 0 0 #04100a, -3px 0 0 0 #04100a, 3px 0 0 0 #04100a, inset 0 -4px 0 0 var(--lamp-lo), inset 0 3px 0 0 var(--lamp-hi); }
+      .vc .btn.ghost { --lamp: #183223; --lamp-hi: #2b5a3c; --lamp-lo: #0a1a10; color: var(--moss); }
+      .vc .seg { box-shadow: 0 0 0 3px #04100a, 0 0 0 5px #2f5a3c; }
+      .vc .chip { box-shadow: 0 0 0 2px #1f3a28; }
+      .vc .chip.on { box-shadow: 0 0 0 2px var(--moss); color: #dff5d8; background: #10241a; }
+      .vc .chip.all { color: var(--moss); }
+      .vc .input { box-shadow: 0 0 0 3px #04100a, 0 0 0 5px #2f5a3c; }
+      .vc .input:focus { box-shadow: 0 0 0 3px #04100a, 0 0 0 5px var(--lamp); }
+      .vc .field > span { color: var(--moss); }
+      .vc .pill.dim { background: #183223; color: var(--moss); }
+      .vc .chat-sep { color: var(--moss); }
+      .vc .check input { accent-color: var(--moss); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Propozycje: dopasowanie zieleni i żółci</h1>
+      <p>
+        Ramki, nity, czcionki i oba kolory zostają. Warianty różnią się tylko tym, co łączy zieleń z żółcią. Wszystkie kolumny mają tę samą
+        treść, więc łatwo je porównać.
+      </p>
+      <div class="cols" id="cols"></div>
+    </div>
+
+    <template id="sample">
+      <div class="mini-top">
+        <span class="logo"><span class="logo-fire" aria-hidden></span>Ognisko Kłamców</span>
+        <span>
+          <button class="btn ghost small">Zasady</button>
+          <button class="btn ghost small">♫ muzyka</button>
+        </span>
+      </div>
+      <div class="plate plate-lamp">
+        <h2 class="h2">Graj online</h2>
+        <p class="small muted">Siedźcie razem przy ognisku i grajcie wspólnie na odległość.</p>
+        <label class="field"><span>Twoje imię</span><input class="input" placeholder="np. Dawid" /></label>
+        <button class="btn big wide">Stwórz pokój ▶</button>
+      </div>
+      <div class="plate">
+        <h2 class="h2">Zasady stołu</h2>
+        <div class="field">
+          <span>Rundy podpowiedzi</span>
+          <div class="seg"><button>1</button><button class="on">2</button><button>3</button><button>4</button></div>
+        </div>
+        <div class="field">
+          <span>Kategorie</span>
+          <div class="chips">
+            <button class="chip on">Zwierzęta</button><button class="chip on">Jedzenie</button><button class="chip">Miejsca</button
+            ><button class="chip on">Natura i las</button><button class="chip">Sport</button><button class="chip all">wszystkie</button>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" checked /> <span>Ostatnia szansa dla złapanego impostora</span></label>
+      </div>
+      <div class="plate">
+        <div class="hud-row"><span class="pill">Runda 1/2</span><span class="pill dim">Zwierzęta</span></div>
+        <div class="muted small">Teraz podpowiada</div>
+        <div class="now-name">Borsuk</div>
+        <div class="chat">
+          <div class="chat-sep">— runda 1 —</div>
+          <div class="chat-line"><b>Sowa:</b><span class="chat-text">„nocą”</span></div>
+          <div class="chat-line"><b>Wilk:</b><i class="muted">powiedział(a) na głos</i></div>
+        </div>
+        <div class="row wrap">
+          <button class="btn danger small">🗡 Zgaduję hasło</button>
+          <button class="btn ghost small">👁 Moja karta</button>
+        </div>
+      </div>
+    </template>
+
+    <script>
+      const variants = [
+        ['', 'Teraz', 'Obecny wygląd, dla porównania.'],
+        ['va', 'A · Mosiądz', 'Trzeci, pośredni kolor (oliwkowy mosiądz) w ramkach, nitach i drobnych elementach. Żółty wyrasta z zieleni zamiast się od niej odcinać.'],
+        ['vb', 'B · Blask ogniska', 'Tabliczki oświetla od dołu ciepłe światło ogniska, ramki są jaśniejsze u góry, a żółte przyciski lekko świecą. Kolory łączy światło.'],
+        ['vc', 'C · Mech i bursztyn', 'Zieleń staje się drugim akcentem: mech do rzeczy pomocniczych, bursztyn do najważniejszych. Czarne obwódki zastępuje głęboka zieleń.'],
+      ]
+      const cols = document.getElementById('cols')
+      const tpl = document.getElementById('sample')
+      for (const [cls, title, note] of variants) {
+        const col = document.createElement('section')
+        col.className = `col ${cls}`
+        col.innerHTML = `<h2 class="col-title">${title}</h2><p class="col-note">${note}</p>`
+        col.appendChild(tpl.content.cloneNode(true))
+        cols.appendChild(col)
+      }
+    </script>
+  </body>
+</html>

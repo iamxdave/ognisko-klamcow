@@ -4,6 +4,7 @@ import { clueRevealsWord } from '../game/text'
 import { sfx } from '../audio/sfx'
 import { Avatar, Modal, Plate } from './ui'
 import { isHost, isOnline, nameOf, type Ctrl } from './ctrl'
+import { L } from '../i18n'
 
 export function ChatLog({ s }: { s: GameState }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -14,18 +15,26 @@ export function ChatLog({ s }: { s: GameState }) {
   let lastRound = 0
   return (
     <div className="chat" ref={ref}>
-      {s.clues.length === 0 && <p className="muted small center">Tu pojawią się podpowiedzi.</p>}
+      {s.clues.length === 0 && <p className="muted small center">{L('Tu pojawią się podpowiedzi.', 'Clues will appear here.')}</p>}
       {s.clues.map((cl) => {
         const p = byId.get(cl.playerId)
         const sep = cl.round !== lastRound
         lastRound = cl.round
         return (
           <div key={cl.id}>
-            {sep && <div className="chat-sep">— runda {cl.round} —</div>}
+            {sep && (
+              <div className="chat-sep">
+                — {L('runda', 'round')} {cl.round} —
+              </div>
+            )}
             <div className="chat-line">
               {p && <Avatar color={p.color} size={16} />}
               <b>{p?.name ?? '?'}:</b>
-              {cl.text ? <span className="chat-text">„{cl.text}”</span> : <i className="muted">powiedział(a) na głos</i>}
+              {cl.text ? (
+                <span className="chat-text">{L(`„${cl.text}”`, `“${cl.text}”`)}</span>
+              ) : (
+                <i className="muted">{L('pominięto turę', 'turn skipped')}</i>
+              )}
             </div>
           </div>
         )
@@ -49,29 +58,24 @@ export function CluePanel({ c, onGuess, onRecall }: { c: Ctrl; onGuess: () => vo
     if (!s.cluesDone && myTurn) inputRef.current?.focus()
   }, [s.turn, s.round, s.cluesDone, myTurn])
 
-  const send = (spoken: boolean) => {
-    if (!spoken) {
-      const t = text.trim()
-      if (!t) return
-      if (s.card?.word && clueRevealsWord(t, s.card.word)) {
-        sfx.error()
-        setErr('Ta podpowiedź zdradza hasło! Wymyśl coś innego.')
-        return
-      }
-      sfx.send()
-      act({ type: 'clue', text: t })
-    } else {
-      sfx.click()
-      act({ type: 'clue', text: null })
+  const send = () => {
+    const t = text.trim()
+    if (!t) return
+    if (s.card?.word && clueRevealsWord(t, s.card.word)) {
+      sfx.error()
+      setErr(L('Ta podpowiedź zdradza hasło! Wymyśl coś innego.', 'That clue gives the word away! Think of something else.'))
+      return
     }
+    sfx.send()
+    act({ type: 'clue', text: t })
   }
 
   return (
-    <div className="side-stack">
-      <Plate>
-        <div className="hud-row">
+    <div className="side-stack clue-stack">
+      <Plate tone="lamp" className="turn-plate">
+        <div className="hud-row clue-hud">
           <span className="pill">
-            Runda {Math.min(s.round, s.totalRounds)}/{s.totalRounds}
+            {L('Runda', 'Round')} {Math.min(s.round, s.totalRounds)}/{s.totalRounds}
           </span>
           {s.card?.category && <span className="pill dim">{s.card.category}</span>}
         </div>
@@ -80,8 +84,8 @@ export function CluePanel({ c, onGuess, onRecall }: { c: Ctrl; onGuess: () => vo
             <div className={`now${net && myTurn ? ' mine' : ''}`}>
               <Avatar color={current.color} size={36} />
               <div>
-                <div className="muted small">{net && myTurn ? 'Twoja kolej!' : 'Teraz podpowiada'}</div>
-                <div className="now-name">{net && myTurn ? 'Ty' : current.name}</div>
+                <div className="muted small">{net && myTurn ? L('Twoja kolej!', 'Your turn!') : L('Teraz podpowiada', 'Now giving a clue')}</div>
+                <div className="now-name">{net && myTurn ? L('Ty', 'You') : current.name}</div>
               </div>
             </div>
             {myTurn ? (
@@ -90,32 +94,31 @@ export function CluePanel({ c, onGuess, onRecall }: { c: Ctrl; onGuess: () => vo
                   <input
                     ref={inputRef}
                     className="input grow"
-                    placeholder="Podpowiedź (jedno słowo lub krótko)…"
+                    placeholder={L('Podpowiedź (jedno słowo lub krótko)…', 'Clue (one word or short)…')}
                     value={text}
                     maxLength={40}
                     onChange={(e) => {
                       setText(e.target.value)
                       setErr('')
                     }}
-                    onKeyDown={(e) => e.key === 'Enter' && send(false)}
+                    onKeyDown={(e) => e.key === 'Enter' && send()}
                   />
-                  <button className="btn" disabled={!text.trim()} onClick={() => send(false)}>
-                    Wyślij
+                  <button className="btn" disabled={!text.trim()} onClick={() => send()}>
+                    {L('Wyślij', 'Send')}
                   </button>
                 </div>
                 {err && <p className="err">{err}</p>}
-                <button className="btn ghost wide" onClick={() => send(true)}>
-                  🗣 Powiedziane na głos — dalej
-                </button>
               </>
             ) : (
               <>
                 <p className="muted small">
-                  {isOnline(c, current.id) ? `${current.name} myśli nad podpowiedzią…` : `${current.name} stracił(a) połączenie.`}
+                  {isOnline(c, current.id)
+                    ? L(`${current.name} myśli nad podpowiedzią…`, `${current.name} is thinking of a clue…`)
+                    : L(`${current.name} stracił(a) połączenie.`, `${current.name} lost connection.`)}
                 </p>
                 {host && (
                   <button className="btn ghost small" onClick={() => act({ type: 'clue', text: null })}>
-                    Pomiń turę gracza {current.name}
+                    {L(`Pomiń turę gracza ${current.name}`, `Skip ${current.name}’s turn`)}
                   </button>
                 )}
               </>
@@ -124,42 +127,43 @@ export function CluePanel({ c, onGuess, onRecall }: { c: Ctrl; onGuess: () => vo
         ) : (
           <div className="done">
             <p>
-              <b>Wszyscy dali podpowiedzi.</b> Pogadajcie przy ognisku: kto kręci?
+              <b>{L('Wszyscy dali podpowiedzi.', 'Everyone has given a clue.')}</b> {L('Pogadajcie przy ognisku: kto kręci?', 'Talk it over by the fire: who is bluffing?')}
             </p>
             {host ? (
               <div className="row wrap">
                 <button className="btn" onClick={() => act({ type: 'startVoting' })}>
-                  Głosowanie ▶
+                  {L('Głosowanie ▶', 'Vote ▶')}
                 </button>
                 <button className="btn ghost" onClick={() => act({ type: 'extraRound' })}>
-                  + jeszcze jedna runda
+                  {L('+ jeszcze jedna runda', '+ one more round')}
                 </button>
               </div>
             ) : (
-              <p className="muted small">{nameOf(c, net?.hostId)} zdecyduje: głosowanie albo kolejna runda.</p>
+              <p className="muted small">
+                {L(`${nameOf(c, net?.hostId)} zdecyduje: głosowanie albo kolejna runda.`, `${nameOf(c, net?.hostId)} will decide: vote or another round.`)}
+              </p>
             )}
           </div>
         )}
       </Plate>
 
-      <Plate>
-        <h2 className="h2">Podpowiedzi</h2>
+      <Plate className="log-plate">
+        <h2 className="h2">{L('Podpowiedzi', 'Clues')}</h2>
         <ChatLog s={s} />
-      </Plate>
-
-      <div className="row wrap">
+        <div className="row wrap log-actions">
         <button className="btn danger" onClick={onGuess}>
-          🗡 Zgaduję hasło
+          {L('🗡 Zgaduję hasło', '🗡 I’ll guess the word')}
         </button>
         <button className="btn ghost" onClick={onRecall}>
-          👁 Moja karta
+          {L('👁 Moja karta', '👁 My card')}
         </button>
         {!s.cluesDone && host && (
           <button className="btn ghost" onClick={() => act({ type: 'startVoting' })}>
-            Głosuj już
+            {L('Głosuj już', 'Vote now')}
           </button>
         )}
-      </div>
+        </div>
+      </Plate>
     </div>
   )
 }
@@ -194,21 +198,22 @@ export function GuessModal({ c, onClose }: { c: Ctrl; onClose: () => void }) {
       <div className="reveal">
         {notImpostor ? (
           <>
-            <h3 className="h2">To nie Ty jesteś impostorem 🙂</h3>
-            <p className="muted">Tylko impostor może zgadywać hasło. Wracaj do gry.</p>
+            <h3 className="h2">{L('To nie Ty jesteś impostorem 🙂', 'You are not the impostor 🙂')}</h3>
+            <p className="muted">{L('Tylko impostor może zgadywać hasło. Wracaj do gry.', 'Only the impostor can guess the word. Back to the game.')}</p>
             <button className="btn" onClick={onClose}>
-              Wracam
+              {L('Wracam', 'Back')}
             </button>
           </>
         ) : net && !confirmed ? (
           <>
-            <h3 className="h2 blood">Ujawnić się?</h3>
+            <h3 className="h2 blood">{L('Ujawnić się?', 'Reveal yourself?')}</h3>
             <p className="small">
-              Wszyscy zobaczą, że jesteś impostorem. <b>Jedna próba</b>: trafisz — wygrywasz, pudło — przegrywasz.
+              {L('Wszyscy zobaczą, że jesteś impostorem.', 'Everyone will see you are the impostor.')} <b>{L('Jedna próba', 'One try')}</b>:{' '}
+              {L('trafisz — wygrywasz, pudło — przegrywasz.', 'right — you win, wrong — you lose.')}
             </p>
             <div className="row center">
               <button className="btn ghost" onClick={onClose}>
-                Jeszcze nie
+                {L('Jeszcze nie', 'Not yet')}
               </button>
               <button
                 className="btn danger"
@@ -217,15 +222,16 @@ export function GuessModal({ c, onClose }: { c: Ctrl; onClose: () => void }) {
                   setConfirmed(true)
                 }}
               >
-                Tak, zgaduję
+                {L('Tak, zgaduję', 'Yes, I’ll guess')}
               </button>
             </div>
           </>
         ) : !showInput ? (
           <>
-            <h3 className="h2 blood">Impostor się ujawnia</h3>
+            <h3 className="h2 blood">{L('Impostor się ujawnia', 'The impostor reveals themselves')}</h3>
             <p className="small">
-              Jeśli jesteś impostorem, wskaż siebie i wpisz hasło. <b>Jedna próba</b>: trafisz — wygrywasz, pudło — przegrywasz.
+              {L('Jeśli jesteś impostorem, wskaż siebie i wpisz hasło.', 'If you are the impostor, pick yourself and type the word.')}{' '}
+              <b>{L('Jedna próba', 'One try')}</b>: {L('trafisz — wygrywasz, pudło — przegrywasz.', 'right — you win, wrong — you lose.')}
             </p>
             <div className="pick-grid">
               {s.players.map((p) => (
@@ -240,18 +246,20 @@ export function GuessModal({ c, onClose }: { c: Ctrl; onClose: () => void }) {
           player && (
             <>
               <Avatar color={player.color} size={56} />
-              <div className="reveal-name blood">{net ? 'Twój strzał' : `${player.name} to impostor!`}</div>
-              <p className="small">Nie ma limitu czasu. Zastanów się dobrze.</p>
+              <div className="reveal-name blood">
+                {net ? L('Twój strzał', 'Your guess') : L(`${player.name} to impostor!`, `${player.name} is the impostor!`)}
+              </div>
+              <p className="small">{L('Nie ma limitu czasu. Zastanów się dobrze.', 'There is no time limit. Think it through.')}</p>
               <input
                 className="input wide"
                 autoFocus
-                placeholder="Twoje hasło…"
+                placeholder={L('Twoje hasło…', 'Your word…')}
                 value={guess}
                 onChange={(e) => setGuess(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && submit()}
               />
               <button className="btn danger big" disabled={!guess.trim()} onClick={submit}>
-                Zgaduję!
+                {L('Zgaduję!', 'Guess!')}
               </button>
             </>
           )

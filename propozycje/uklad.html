@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Propozycje układu · Ognisko Kłamców</title>
+    <style>
+      /* ---------- sam podgląd ---------- */
+      .wrap { padding: 16px 22px 40px; max-width: 1400px; margin: 0 auto; }
+      .wrap > h1 { font-family: 'Jersey 10', monospace; font-weight: 400; color: var(--lamp); margin: 0 0 4px; font-size: 34px; }
+      .lead { color: var(--dim); margin: 0 0 14px; max-width: 980px; }
+      .pickers { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-bottom: 12px; }
+      .pickers .seg button { font-size: 21px; padding: 5px 14px 6px; }
+      .desc { min-height: 3.8em; margin: 0 0 14px; max-width: 1000px; }
+      .desc b { color: var(--enamel); }
+      .viewport { position: relative; width: 100%; box-shadow: 0 0 0 3px #000, 0 0 0 5px var(--rim); overflow: hidden; }
+
+      /* ---------- ramka ekranu 1280×720 ---------- */
+      .frame {
+        position: absolute; left: 0; top: 0; width: 1280px; height: 720px; overflow: hidden; transform-origin: 0 0;
+        background: radial-gradient(ellipse at 50% 120%, rgba(232, 105, 46, 0.08), transparent 60%), radial-gradient(ellipse at 80% -10%, rgba(60, 90, 160, 0.12), transparent 55%), var(--night0);
+      }
+      .frame .plate { padding: 16px 18px; }
+      .frame .h2 { font-size: 26px; margin-bottom: 10px; }
+      .tb { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 58px; padding: 0 18px; }
+      .tb .logo { font-size: 34px; cursor: default; }
+      .tb-mid { display: flex; gap: 8px; align-items: center; }
+      .tb-r { display: flex; gap: 2px; align-items: center; }
+      .sect + .sect { margin-top: 14px; padding-top: 14px; background: linear-gradient(90deg, transparent, var(--brass-lo) 15%, var(--brass-lo) 85%, transparent) 0 0 / 100% 2px no-repeat; }
+      .push { margin-top: auto; }
+      .col { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+      .fill { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+      .frame .chat { flex: 1; min-height: 0; max-height: none; overflow: hidden; }
+      .plist2 { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+      .plist2 li { display: flex; align-items: center; gap: 8px; padding: 3px 4px; }
+      .plist2 li.turn { background: #1d1a0d; box-shadow: 0 0 0 2px var(--brass); }
+      .plist2 .st { margin-left: auto; font-size: 16px; color: var(--dim); }
+      .plist2 .st.ok { color: var(--moss); }
+      .plist2 b { font-weight: 400; color: var(--enamel); }
+      .strip { display: flex; gap: 10px; flex-wrap: wrap; }
+      .chipp { display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; background: #070a09; box-shadow: 0 0 0 2px #36402a; font-size: 19px; }
+      .chipp.turn { box-shadow: 0 0 0 2px var(--lamp); background: #1d1a0d; color: var(--lamp-hi); }
+      .chipp .ok { color: var(--moss); font-size: 15px; }
+      .cards { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; height: 100%; }
+      .card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: #070a09; box-shadow: 0 0 0 2px #36402a; padding: 6px 4px; text-align: center; }
+      .card b { font-weight: 400; font-family: 'Jersey 10', monospace; font-size: 22px; color: var(--enamel); }
+      .card i { font-size: 17px; color: var(--dim); }
+      .card.said i { color: var(--enamel); font-style: normal; }
+      .card.turn { box-shadow: 0 0 0 2px var(--lamp); background: #1d1a0d; }
+      .card.turn i { color: var(--lamp); }
+      .card.add { color: var(--brass); box-shadow: 0 0 0 2px #36402a; border: 0; font: inherit; font-size: 20px; cursor: pointer; }
+      .code { font-family: 'Jersey 10', monospace; font-size: 40px; letter-spacing: 8px; color: var(--lamp); text-shadow: 2px 2px 0 #2a2410; }
+      .frame .field { margin: 6px 0 10px; }
+      .frame .btn.wide { width: calc(100% - 6px); }
+      .frame .stage { box-shadow: 0 0 0 4px #000, 0 0 0 7px var(--rim), 0 0 0 10px #000; }
+
+      /* ---------- A: scena + jedna wysoka tabliczka ---------- */
+      .A .body { display: grid; grid-template-columns: 1fr 370px; gap: 22px; padding: 4px 22px 22px; height: 662px; }
+      .A .right > .plate { height: 100%; display: flex; flex-direction: column; }
+
+      /* ---------- B: trzy kolumny ---------- */
+      .B .body { display: grid; grid-template-columns: 250px 1fr 290px; gap: 20px; padding: 4px 20px 20px; height: 662px; }
+      .B .side > .plate.fill { flex: 1; }
+
+      /* ---------- C: scena na cały ekran ---------- */
+      .C .stage { position: absolute; inset: 0; width: 100%; aspect-ratio: auto; height: 100%; box-shadow: none; }
+      .frame .hud { position: absolute; }
+      .C .shade { position: absolute; inset: 0; background: rgba(3, 5, 4, 0.55); }
+      .C .tbc { position: absolute; left: 0; right: 0; top: 0; }
+      .C .tb { background: linear-gradient(rgba(3, 5, 4, 0.75), transparent); }
+      /* półprzezroczyste tabliczki na scenie: las prześwituje */
+      .glass { --face: rgba(12, 18, 16, 0.74); }
+      .glass.plate-lamp { --face: rgba(21, 19, 11, 0.8); }
+      .C .side-col { position: absolute; left: 14px; top: 66px; bottom: 14px; width: 250px; display: flex; flex-direction: column; gap: 12px; }
+      .C .side-col .plate, .C .mini .plate { padding: 12px 14px; }
+      .C .side-col .h2, .C .mini .h2 { font-size: 22px; margin-bottom: 6px; }
+      .C .mini { position: absolute; right: 14px; bottom: 14px; width: 284px; }
+      .now-line { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+      .now-line .now-name { font-size: 28px; }
+      .icons { display: flex; gap: 2px; flex-wrap: wrap; }
+      .said { position: absolute; transform: translate(-50%, 0); font-size: max(11px, 1.6cqw); line-height: 1.15; color: var(--lamp-hi); background: rgba(29, 26, 13, 0.85); box-shadow: 0 0 0 1px var(--brass-lo); padding: 0 0.4em; white-space: nowrap; pointer-events: none; }
+      .said.aloud { color: var(--bone); }
+      .loghandle { position: absolute; left: 14px; top: 64px; }
+      .gsub { display: none; }
+      .gsub.show { display: flex; }
+      /* ---------- D: scena poszerzona w lewo i w górę ---------- */
+      .xstage { position: absolute; inset: 0; }
+      .xext { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+      .xpos { position: absolute; }
+      .xpos .stage { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; box-shadow: none; background: transparent; }
+      .D .tbc { position: absolute; left: 0; right: 0; top: 0; }
+      .D .lcol { position: absolute; left: 16px; top: 70px; bottom: 16px; width: 330px; display: flex; flex-direction: column; gap: 14px; }
+      .bare { background: none !important; box-shadow: none !important; padding: 4px 2px !important; text-shadow: 2px 2px 0 #000; }
+      .bare .h2 { text-shadow: 2px 2px 0 #000; }
+      .title-big { font-family: 'Jersey 10', monospace; font-size: 84px; color: var(--lamp); text-align: center; text-shadow: 4px 4px 0 #3a1d08, 0 0 40px rgba(242, 184, 75, 0.4); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Propozycje układu ekranu</h1>
+      <p class="lead">
+        Kolory to już Mosiądz, a ramki i czcionki zostają. Każdy wariant pokazuje te same trzy ekrany: start, poczekalnię i grę. Scena jest żywa,
+        prosto z gry. Ekran jest pokazany w rozmiarze 1280×720 i pomniejszony do szerokości okna.
+      </p>
+      <div class="pickers">
+        <div class="seg" id="pv"></div>
+        <div class="seg" id="ps"></div>
+        <div class="seg gsub" id="pg"></div>
+      </div>
+      <p class="desc" id="desc"></p>
+      <div class="viewport" id="vp"><div class="frame" id="frame"></div></div>
+    </div>
+
+    <script type="module">
+      import '@fontsource/jersey-10/400.css'
+      import '@fontsource/vt323/400.css'
+      import '/src/styles.css'
+      import { ForestRenderer } from '/src/scene/renderer.ts'
+      import { avatarUrl, layout, W, H } from '/src/scene/sprites.ts'
+
+      const NAMES = ['Wilk', 'Sowa', 'Borsuk', 'Ryś', 'Kruk', 'Lis']
+      const PLAYERS = NAMES.map((name, i) => ({ id: 'p' + i, name, color: i, score: [3, 1, 4, 0, 2, 1][i] }))
+      const TURN = 2
+      const av = (c, s = 26) => `<img class="avatar" src="${avatarUrl(c)}" width="${s}" height="${s}" alt="">`
+      const pct = (v, m) => `${((v / m) * 100).toFixed(2)}%`
+
+      // ---------- wspólne kawałki: każdy wariant składa się z tych samych tabliczek ----------
+      const stage = (showTurn, withClues) => {
+        const pos = layout(PLAYERS.length)
+        let tags = PLAYERS.map((p, i) => `<div class="tag${showTurn && i === TURN ? ' turn' : ''}" style="left:${pct(pos[i].x, W)};top:${pct(pos[i].y + 2, H)}">${p.name}</div>`).join('')
+        if (withClues)
+          tags += [['„nocą”', ''], ['🗣 na głos', ' aloud']].map(([t, c], i) => `<div class="said${c}" style="left:${pct(pos[i].x, W)};top:${pct(pos[i].y + 10, H)}">${t}</div>`).join('')
+        return `<div class="stage"><div class="stage-inner"><canvas class="stage-canvas" data-turn="${showTurn ? 'p' + TURN : ''}"></canvas><div class="stage-overlay">${tags}</div></div></div>`
+      }
+      const topbar = (screen) => `
+        <div class="tb">
+          <span class="logo"><span class="logo-fire"></span>Ognisko Kłamców</span>
+          <div class="tb-mid">${
+            screen === 'game' ? '<span class="pill dim">Pokój KXQT</span><span class="pill">Runda 1/2</span><span class="pill dim">Zwierzęta</span>'
+            : screen === 'lobby' ? '<span class="pill dim">Pokój KXQT</span><span class="pill dim">6 graczy</span>' : ''}</div>
+          <div class="tb-r">
+            <button class="btn ghost small">PL</button><button class="btn ghost small">Zasady</button><button class="btn ghost small">🔊 Dźwięk ▾</button>${screen !== 'home' ? '<button class="btn ghost small">✕</button>' : ''}
+          </div>
+        </div>`
+      const online = `
+        <div class="sect">
+          <h2 class="h2">Graj online</h2>
+          <p class="small muted">Każdy na swoim telefonie, przy jednym ognisku.</p>
+          <label class="field"><span>Twoje imię</span><input class="input" placeholder="np. Dawid"></label>
+          <button class="btn big wide">Stwórz pokój ▶</button>
+          <div class="row" style="margin-top:10px"><input class="input grow" placeholder="KOD" style="letter-spacing:6px"><button class="btn ghost">Dołącz</button></div>
+        </div>`
+      const local = `
+        <div class="sect">
+          <h2 class="h2">Jedno urządzenie</h2>
+          <p class="small muted">Podajcie sobie telefon albo laptopa. Bez internetu.</p>
+          <button class="btn ghost wide">Graj na jednym urządzeniu</button>
+        </div>`
+      const intro = `<p class="muted"><b style="color:var(--enamel)">Jedna osoba przy ognisku nie zna tajnego hasła.</b> Reszta zna. Po kolei dajecie podpowiedzi, potem głosujecie, kto kłamie. 3–12 graczy.</p>`
+      const howto = `
+        <h2 class="h2">Jak się gra</h2>
+        <ol class="small" style="padding-left:20px;margin:0">
+          <li style="margin:6px 0">Każdy dostaje kartę z hasłem. Impostor widzi tylko kategorię.</li>
+          <li style="margin:6px 0">Po kolei mówicie jedno słowo o haśle.</li>
+          <li style="margin:6px 0">Głosujecie, kto kłamie.</li>
+          <li style="margin:6px 0">Impostor może w każdej chwili zgadywać hasło.</li>
+        </ol>`
+      const playersLobby = `
+        <h2 class="h2">Gracze (6)</h2>
+        <ul class="plist2">${PLAYERS.map((p, i) => `<li>${av(p.color)}<b>${p.name}</b>${i === 0 ? '<span class="st">gospodarz</span>' : '<span class="st">✓ gotowy</span>'}</li>`).join('')}</ul>`
+      const playersGame = `
+        <h2 class="h2">Przy ognisku</h2>
+        <ul class="plist2">${PLAYERS.map((p, i) => `<li class="${i === TURN ? 'turn' : ''}">${av(p.color)}<b>${p.name}</b><span class="st ${i < TURN ? 'ok' : ''}">${i < TURN ? '✓ powiedział(a)' : i === TURN ? 'teraz' : p.score + ' pkt'}</span></li>`).join('')}</ul>`
+      const playerStrip = (game) => `<div class="strip">${PLAYERS.map((p, i) => `<span class="chipp${game && i === TURN ? ' turn' : ''}">${av(p.color, 22)}${p.name}${game && i < TURN ? ' <span class="ok">✓</span>' : ''}</span>`).join('')}${game ? '' : '<button class="btn ghost small">+ Dodaj</button>'}</div>`
+      const SAID = ['„nocą”', 'na głos']
+      const playerCards = (game) => `<div class="cards">${PLAYERS.map((p, i) => {
+        const cls = game ? (i < TURN ? ' said' : i === TURN ? ' turn' : '') : ''
+        const sub = game ? (i < TURN ? SAID[i] : i === TURN ? 'myśli…' : '—') : i === 0 ? 'gospodarz' : 'gotowy'
+        return `<div class="card${cls}">${av(p.color, 34)}<b>${p.name}</b><i>${sub}</i></div>`
+      }).join('')}</div>`
+      const settings = `
+        <div class="field"><span>Rundy podpowiedzi</span><div class="seg"><button>1</button><button class="on">2</button><button>3</button><button>4</button></div></div>
+        <div class="field"><span>Kategorie</span><div class="chips"><button class="chip on">Zwierzęta</button><button class="chip on">Jedzenie</button><button class="chip">Miejsca</button><button class="chip on">Natura i las</button><button class="chip">Sport</button><button class="chip all">wszystkie</button></div></div>
+        <label class="check"><input type="checkbox" checked> <span>Ostatnia szansa dla złapanego impostora</span></label>`
+      const turn = (hud) => `
+        ${hud ? '<div class="hud-row"><span class="pill">Runda 1/2</span><span class="pill dim">Zwierzęta</span></div>' : ''}
+        <div class="muted small">Teraz podpowiada</div>
+        <div class="now" style="margin:2px 0 8px">${av(PLAYERS[TURN].color, 34)}<span class="now-name">Borsuk</span></div>
+        <div class="row"><input class="input grow" placeholder="Podpowiedź…"><button class="btn">Wyślij</button></div>
+        <button class="btn ghost wide small">🗣 Powiedziane na głos — dalej</button>`
+      const clues = `
+        <h2 class="h2">Podpowiedzi</h2>
+        <div class="chat">
+          <div class="chat-sep">— runda 1 —</div>
+          <div class="chat-line">${av(0, 22)}<b>Wilk:</b><span class="chat-text">„nocą”</span></div>
+          <div class="chat-line">${av(1, 22)}<b>Sowa:</b><i class="muted">powiedział(a) na głos</i></div>
+        </div>`
+      const turnCompact = `
+        <div class="muted small">Teraz podpowiada</div>
+        <div class="now-line">${av(PLAYERS[TURN].color, 28)}<span class="now-name">Borsuk</span></div>
+        <div class="row"><input class="input grow" placeholder="Podpowiedź…" style="font-size:19px"><button class="btn small">Wyślij</button></div>
+        <button class="btn ghost wide small">🗣 Na głos — dalej</button>`
+      const actionsCompact = `
+        <div class="icons">
+          <button class="btn danger small">🗡 Zgaduję</button><button class="btn ghost small">👁 Karta</button><button class="btn ghost small">Głosuj</button>
+        </div>`
+      const GAME_C = {
+        1: {
+          name: 'C1 · Kolumna z boku',
+          desc: '<b>Obie tabliczki jedna pod drugą po lewej</b>, nad ciemnym lasem. Są węższe i półprzezroczyste, więc las za nimi prześwituje. Prawa strona z księżycem i środek polany są zupełnie odsłonięte.',
+          html: () => `${stage(true)}<div class="hud tbc">${topbar('game')}</div><div class="side-col"><div class="plate glass fill">${clues}</div><div class="plate plate-lamp glass">${turnCompact}<div class="sect">${actionsCompact}</div></div></div>`,
+        },
+        2: {
+          name: 'C2 · Zakładki',
+          desc: '<b>Jedna mała tabliczka w prawym dolnym rogu z dwiema zakładkami:</b> „Tura” i „Podpowiedzi”. Widać zawsze tylko jedną, więc zasłania najmniej, a górny prawy róg z księżycem zostaje wolny. Gdy przychodzi Twoja kolej, tabliczka sama przełącza się na „Tura”.',
+          html: () => `${stage(true)}<div class="hud tbc">${topbar('game')}</div><div class="mini"><div class="plate plate-lamp glass"><div class="seg" style="margin:0 0 12px 3px"><button class="on">Tura</button><button>Podpowiedzi (2)</button></div>${turnCompact}<div class="sect">${actionsCompact}</div></div></div>`,
+        },
+        3: {
+          name: 'C3 · Podpowiedzi przy postaciach',
+          desc: '<b>Podpowiedzi stoją na scenie, pod imieniem tego, kto je dał</b>, więc czat nie musi być cały czas otwarty. Zostaje tylko mała tabliczka z Twoją turą w rogu. Pełną historię (np. z poprzednich rund) otwiera przycisk „Wszystkie podpowiedzi”. Zasłania najmniej i najbardziej przypomina grę.',
+          html: () => `${stage(true, true)}<div class="hud tbc">${topbar('game')}</div><button class="btn ghost small loghandle">📜 Wszystkie podpowiedzi (2)</button><div class="mini"><div class="plate plate-lamp glass">${turnCompact}<div class="sect">${actionsCompact}</div></div></div>`,
+        },
+      }
+      const actions = `
+        <div class="row wrap">
+          <button class="btn danger small">🗡 Zgaduję hasło</button>
+          <button class="btn ghost small">👁 Moja karta</button>
+          <button class="btn ghost small">Głosujemy</button>
+        </div>`
+
+      // ---------- warianty ----------
+      const V = {
+        A: {
+          name: 'A · Scena i tabliczka',
+          desc: '<b>Najbliżej tego, co jest teraz, ale uporządkowane.</b> Scena po lewej, po prawej <b>jedna wysoka tabliczka</b> z sekcjami zamiast kilku luźnych. Przyciski akcji zawsze są na jej dole, w tym samym miejscu. Pod sceną są karty graczy z ich ostatnią podpowiedzią, więc znika pusta przestrzeń, a od razu widać, kto co powiedział. Głośność i CRT są schowane pod jednym przyciskiem „Dźwięk”, a runda i kategoria są na górnym pasku.',
+          home: () => `${topbar('home')}<div class="body"><div class="col">${stage(false)}<div class="plate fill">${intro}</div></div><div class="right"><div class="plate plate-lamp">${online}${local}</div></div></div>`,
+          lobby: () => `${topbar('lobby')}<div class="body"><div class="col">${stage(false)}<div class="plate fill">${playerCards(false)}</div></div><div class="right"><div class="plate"><div class="sect"><h2 class="h2">Pokój</h2><div class="code">KXQT</div><p class="small muted">Podaj ten kod znajomym.</p></div><div class="sect"><h2 class="h2">Zasady stołu</h2>${settings}</div><div class="push"><button class="btn big wide">Rozpal ognisko ▶</button></div></div></div></div>`,
+          game: () => `${topbar('game')}<div class="body"><div class="col">${stage(true)}<div class="plate fill">${playerCards(true)}</div></div><div class="right"><div class="plate"><div class="sect">${turn(false)}</div><div class="sect fill">${clues}</div><div class="push sect">${actions}</div></div></div></div>`,
+        },
+        B: {
+          name: 'B · Trzy kolumny',
+          desc: '<b>Każda kolumna ma stałą rolę na każdym ekranie:</b> po lewej ludzie (lista graczy ze statusem, kto już podpowiedział), na środku ognisko i rozmowa (scena, pod nią podpowiedzi), po prawej to, co możesz teraz zrobić. Łatwo się w tym odnaleźć, ale scena jest mniejsza.',
+          home: () => `${topbar('home')}<div class="body"><div class="col side"><div class="plate fill">${howto}</div></div><div class="col">${stage(false)}<div class="plate fill">${intro}</div></div><div class="col"><div class="plate plate-lamp">${online}</div><div class="plate">${local}</div></div></div>`,
+          lobby: () => `${topbar('lobby')}<div class="body"><div class="col side"><div class="plate fill">${playersLobby}<div class="push"><button class="btn ghost small wide">+ Dodaj gracza</button></div></div></div><div class="col">${stage(false)}<div class="plate fill center" style="justify-content:center"><div class="muted small">Kod pokoju</div><div class="code">KXQT</div></div></div><div class="col"><div class="plate fill"><h2 class="h2">Zasady stołu</h2>${settings}<div class="push"><button class="btn big wide">Rozpal ognisko ▶</button></div></div></div></div>`,
+          game: () => `${topbar('game')}<div class="body"><div class="col side"><div class="plate fill">${playersGame}</div></div><div class="col">${stage(true)}<div class="plate fill">${clues}</div></div><div class="col"><div class="plate plate-lamp">${turn(false)}</div><div class="plate fill"><h2 class="h2">Akcje</h2><div class="col" style="gap:6px"><button class="btn danger wide small">🗡 Zgaduję hasło</button><button class="btn ghost wide small">👁 Moja karta</button><button class="btn ghost wide small">Głosujemy</button></div></div></div></div>`,
+        },
+        C: {
+          name: 'C · Jak w grze',
+          desc: '<b>Scena na cały ekran, a tabliczki leżą na niej</b>, jak menu w grze. Start wygląda jak ekran tytułowy, poczekalnia jak menu przed meczem. W trakcie gry tabliczki stoją na ciemnym lesie i niebie, a polana zostaje odsłonięta. Najbardziej klimatyczny wariant. Przy 10–12 graczach postacie stoją szerzej, więc tabliczki trzeba by było zwijać.',
+          home: () => `${stage(false)}<div class="shade"></div><div class="hud tbc">${topbar('home').replace('<span class="logo"><span class="logo-fire"></span>Ognisko Kłamców</span>', '<span></span>')}</div><div class="hud" style="left:0;right:0;top:70px"><div class="title-big">Ognisko Kłamców</div></div><div class="hud" style="left:50%;top:210px;transform:translateX(-50%);width:820px;display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start"><div class="plate plate-lamp">${online}</div><div class="col"><div class="plate">${local}</div><div class="plate">${intro}</div></div></div>`,
+          lobby: () => `${stage(false)}<div class="shade" style="background:rgba(3,5,4,.35)"></div><div class="hud tbc">${topbar('lobby')}</div><div class="hud" style="left:50%;top:92px;transform:translateX(-50%);width:860px"><div class="plate" style="display:grid;grid-template-columns:260px 1fr;gap:26px"><div><div class="muted small">Kod pokoju</div><div class="code">KXQT</div><div style="margin-top:8px">${playersLobby}</div></div><div style="display:flex;flex-direction:column"><h2 class="h2">Zasady stołu</h2>${settings}<div class="push"><button class="btn big wide">Rozpal ognisko ▶</button></div></div></div></div>`,
+          game: () => GAME_C[cur.gs.C].html(),
+        },
+      }
+      // scena poszerzona: L kolumn lasu po lewej i T rzędów nieba u góry (w pikselach sceny)
+      const XL = 128, XT = 72
+      // jedna scena na całą ramkę; nad nią tylko podpisy postaci ułożone w obszarze polany
+      const xstage = (showTurn, withClues) => `<div class="xstage"><canvas class="xext" data-turn="${showTurn ? 'p' + TURN : ''}"></canvas><div class="xpos" style="left:${pct(XL, W + XL)};top:${pct(XT, H + XT)};width:${pct(W, W + XL)};height:${pct(H, H + XT)}">${stage(showTurn, withClues).replace(/<canvas[^>]*><\/canvas>/, '')}</div></div>`
+      const dGame = (cls) => `${xstage(true)}<div class="tbc">${topbar('game')}</div><div class="lcol"><div class="plate plate-lamp ${cls}">${turn(false)}</div><div class="plate ${cls} fill">${clues}<div class="push sect">${actions}</div></div></div>`
+      V.D = {
+        name: 'D · Szersza scena',
+        desc: '<b>Scena jest poszerzona w lewo (i trochę w górę)</b>: dorysowany jest dalszy ciemny las, niebo i ziemia, a polana z ogniskiem przesuwa się na prawo. Tabliczki stoją po lewej na tym dodatkowym lesie, więc nie zasłaniają niczego z obecnej sceny. Start i poczekalnia trzymają się tej samej zasady: po lewej interfejs, po prawej polana.',
+        home: () => `${xstage(false)}<div class="tbc">${topbar('home').replace('<span class="logo"><span class="logo-fire"></span>Ognisko Kłamców</span>', '<span></span>')}</div><div class="hud" style="left:${(XL / (W + XL)) * 1280}px;right:0;top:44px"><div class="title-big" style="font-size:76px">Ognisko Kłamców</div><div class="bare small" style="max-width:560px;margin:4px auto 0;text-align:center">${intro}</div></div><div class="lcol" style="top:24px;bottom:auto"><div class="plate plate-lamp">${online}</div><div class="plate">${local}</div></div>`,
+        lobby: () => `${xstage(false)}<div class="tbc">${topbar('lobby')}</div><div class="lcol"><div class="plate" style="display:flex;align-items:center;gap:16px"><div><div class="muted small">Kod pokoju</div><div class="code">KXQT</div></div><p class="small muted" style="margin:0">Podaj kod znajomym. Pojawią się przy ognisku.</p></div><div class="plate fill"><h2 class="h2">Zasady stołu</h2>${settings}<div class="push"><button class="btn big wide">Rozpal ognisko ▶</button></div></div></div>`,
+        subs: {
+          1: { name: 'D1 · Tabliczki jak teraz', desc: '<b>Tabliczki takie jak teraz w grze</b> (tura, podpowiedzi, akcje), tylko ułożone po lewej na dorysowanym lesie. Nic nie zasłania polany.', html: () => dGame('') },
+          2: { name: 'D2 · Półprzezroczyste', desc: '<b>Te same tabliczki, ale półprzezroczyste</b>: przez tło tabliczek prześwituje dorysowany las, więc całość bardziej zlewa się ze sceną.', html: () => dGame('glass') },
+          3: { name: 'D3 · Bez ramek', desc: '<b>Podpowiedzi bez ramki, napisane prosto na ciemnym lesie</b>, z cieniem dla czytelności. W ramce jest tylko Twoja tura (bo tam się pisze). Najlżejsze i najbardziej „w świecie gry”.', html: () => `${xstage(true)}<div class="tbc">${topbar('game')}</div><div class="lcol"><div class="plate plate-lamp glass">${turn(false)}</div><div class="plate bare fill">${clues}<div class="push">${actions}</div></div></div>` },
+        },
+      }
+      V.C.subs = GAME_C
+      const SCREENS = { home: 'Start', lobby: 'Poczekalnia', game: 'Gra' }
+
+      let cur = { v: 'D', s: 'game', gs: { C: '1', D: '3' } }
+      let renderers = []
+      const frame = document.getElementById('frame')
+      const vp = document.getElementById('vp')
+
+      function render() {
+        renderers.forEach((r) => r.stop())
+        renderers = []
+        frame.className = 'frame ' + cur.v
+        const subs = cur.s === 'game' && V[cur.v].subs
+        frame.innerHTML = subs ? subs[cur.gs[cur.v]].html() : V[cur.v][cur.s]()
+        document.getElementById('desc').innerHTML = subs ? subs[cur.gs[cur.v]].desc : V[cur.v].desc
+        document.getElementById('pg').classList.toggle('show', !!subs)
+        frame.querySelectorAll('canvas.xext').forEach((c) => {
+          const r = new ForestRenderer(c, { left: XL, top: XT })
+          r.setProps({ players: PLAYERS.map((p) => ({ id: p.id, color: p.color })), turnId: c.dataset.turn || null, impostorId: null, mode: 'idle', instant: true, hoverId: null, markedId: null })
+          r.start()
+          renderers.push(r)
+        })
+        frame.querySelectorAll('canvas[data-turn]:not(.xext)').forEach((c) => {
+          const r = new ForestRenderer(c)
+          r.setProps({ players: PLAYERS.map((p) => ({ id: p.id, color: p.color })), turnId: c.dataset.turn || null, impostorId: null, mode: 'idle', instant: true, hoverId: null, markedId: null })
+          r.start()
+          renderers.push(r)
+        })
+        for (const [id, map, key] of [['pv', Object.fromEntries(Object.entries(V).map(([k, x]) => [k, x.name])), 'v'], ['ps', SCREENS, 's'], ['pg', Object.fromEntries(Object.entries(V[cur.v].subs || {}).map(([k, x]) => [k, x.name])), 'g']]) {
+          const el = document.getElementById(id)
+          const val = key === 'g' ? cur.gs[cur.v] : cur[key]
+          el.innerHTML = Object.entries(map).map(([k, label]) => `<button class="${val === k ? 'on' : ''}" data-k="${k}">${label}</button>`).join('')
+          el.querySelectorAll('button').forEach((b) => (b.onclick = () => { if (key === 'g') cur.gs[cur.v] = b.dataset.k; else cur[key] = b.dataset.k; render() }))
+        }
+        fit()
+      }
+      function fit() {
+        const k = vp.clientWidth / 1280
+        frame.style.transform = `scale(${k})`
+        vp.style.height = 720 * k + 'px'
+      }
+      addEventListener('resize', fit)
+      render()
+    </script>
+  </body>
+</html>

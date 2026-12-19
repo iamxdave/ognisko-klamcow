@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import { createStartAction, reducer } from './game/engine'
 import { loadState, saveState } from './game/storage'
 import type { Action } from './game/types'
-import { setMusic, setSoundEnabled, sfx, unlockAudio } from './audio/sfx'
+import { setMusic, setSfxVolume, setSoundEnabled, sfx, unlockAudio } from './audio/sfx'
 import { normalizeCode, CODE_LENGTH } from './net/protocol'
 import { useRoom } from './net/useRoom'
 import { Game, Topbar, type UiPrefs } from './components/Game'
 import { Home } from './components/Home'
 import { Plate } from './components/ui'
 import type { Ctrl } from './components/ctrl'
+import { L, defaultLang, serverText, setLang } from './i18n'
 
 const UI_KEY = 'ognisko-klamcow:ui:v1'
 const SESSION_KEY = 'ognisko-klamcow:session'
@@ -17,9 +18,9 @@ type Mode = { kind: 'home' } | { kind: 'local' } | { kind: 'online'; code: strin
 
 function loadUi(): UiPrefs {
   try {
-    return { sound: true, crt: true, music: true, musicVol: 0.5, ...JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') }
+    return { sound: true, crt: true, music: true, musicVol: 0.5, sfxVol: 0.8, lang: defaultLang(), ...JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') }
   } catch {
-    return { sound: true, crt: true, music: true, musicVol: 0.5 }
+    return { sound: true, crt: true, music: true, musicVol: 0.5, sfxVol: 0.8, lang: defaultLang() }
   }
 }
 
@@ -49,10 +50,13 @@ function initialMode(): Mode {
 export default function App() {
   const [mode, setMode] = useState<Mode>(initialMode)
   const [ui, setUi] = useState(loadUi)
+  // język ustawiany przed renderem dzieci, żeby L() od razu zwracało właściwy tekst
+  setLang(ui.lang)
 
   useEffect(() => {
     localStorage.setItem(UI_KEY, JSON.stringify(ui))
     setSoundEnabled(ui.sound)
+    setSfxVolume(ui.sfxVol)
     setMusic(ui.music, ui.musicVol)
   }, [ui])
 
@@ -132,10 +136,10 @@ function OnlineGame({ code, name, ui, setUi, onQuit }: ScreenProps & { code: str
         <Topbar ui={ui} setUi={setUi} onLogo={onQuit} />
         <main className="center-screen">
           <Plate tone="blood">
-            <h2 className="h2">Nie udało się dołączyć</h2>
-            <p>{error.message}</p>
+            <h2 className="h2">{L('Nie udało się dołączyć', 'Could not join')}</h2>
+            <p>{serverText(error.message)}</p>
             <button className="btn" onClick={onQuit}>
-              Wróć do menu
+              {L('Wróć do menu', 'Back to menu')}
             </button>
           </Plate>
         </main>
@@ -149,12 +153,14 @@ function OnlineGame({ code, name, ui, setUi, onQuit }: ScreenProps & { code: str
         <Topbar ui={ui} setUi={setUi} onLogo={onQuit} />
         <main className="center-screen">
           <Plate>
-            <h2 className="h2">Rozpalamy ognisko…</h2>
+            <h2 className="h2">{L('Rozpalamy ognisko…', 'Lighting the fire…')}</h2>
             <p className="muted">
-              {status === 'reconnecting' ? 'Nie mogę połączyć się z serwerem, próbuję ponownie…' : `Łączenie z pokojem ${code}…`}
+              {status === 'reconnecting'
+                ? L('Nie mogę połączyć się z serwerem, próbuję ponownie…', 'Can’t reach the server, retrying…')
+                : L(`Łączenie z pokojem ${code}…`, `Connecting to room ${code}…`)}
             </p>
             <button className="btn ghost small" onClick={onQuit}>
-              Anuluj
+              {L('Anuluj', 'Cancel')}
             </button>
           </Plate>
         </main>
@@ -171,8 +177,8 @@ function OnlineGame({ code, name, ui, setUi, onQuit }: ScreenProps & { code: str
   return (
     <>
       <Game c={c} ui={ui} setUi={setUi} onStart={() => act({ type: 'start' } as Action)} onQuit={onQuit} />
-      {error && !error.fatal && <div className="toast">{error.message}</div>}
-      {status !== 'open' && <div className="toast warn">Utracono połączenie — łączę ponownie…</div>}
+      {error && !error.fatal && <div className="toast">{serverText(error.message)}</div>}
+      {status !== 'open' && <div className="toast warn">{L('Utracono połączenie — łączę ponownie…', 'Connection lost — reconnecting…')}</div>}
     </>
   )
 }

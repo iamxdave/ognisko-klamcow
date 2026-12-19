@@ -1,3 +1,5 @@
+import type { Lang } from '../i18n'
+
 export type Phase = 'lobby' | 'reveal' | 'clues' | 'voting' | 'lastChance' | 'ending' | 'results'
 export type HintMode = 'none' | 'category' | 'word'
 export type VoteMode = 'secret' | 'open'
@@ -15,6 +17,10 @@ export interface Settings {
   voteMode: VoteMode
   lastChance: boolean
   categories: string[]
+  /** język haseł (interfejs każdy wybiera u siebie) */
+  lang: Lang
+  /** własna lista haseł wklejona przez gospodarza; online inni dostają tylko jej długość */
+  customWords: string[]
 }
 
 export interface WordCard {
@@ -26,7 +32,7 @@ export interface WordCard {
 export interface Clue {
   id: number
   playerId: string
-  /** null = podpowiedź powiedziana na głos */
+  /** null = tura pominięta (przez gospodarza; w starszych zapisach: powiedziana na głos) */
   text: string | null
   round: number
 }

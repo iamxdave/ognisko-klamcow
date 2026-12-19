@@ -3,6 +3,7 @@ import { MAX_PLAYERS, createStartAction, initialState, reducer } from '../src/ga
 import { clueRevealsWord } from '../src/game/text'
 import type { Action, GameState } from '../src/game/types'
 import { CODE_LENGTH, cleanName, type ClientMsg, type ServerMsg } from '../src/net/protocol'
+import { parseCustomWords } from '../src/game/words'
 
 interface Env {
   ROOM: DurableObjectNamespace<Room>
@@ -60,7 +61,8 @@ export class Room extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
-    if (typeof raw !== 'string' || raw.length > 4000 || this.limited(ws)) return
+    // własna lista haseł może być dłuższa niż zwykłe wiadomości
+    if (typeof raw !== 'string' || raw.length > 20000 || this.limited(ws)) return
     let msg: ClientMsg
     try {
       msg = JSON.parse(raw)
@@ -190,7 +192,15 @@ export class Room extends DurableObject<Env> {
   private permit(pid: string, a: Action): Action | string {
     const s = this.data.state
     const host = pid === this.data.hostId
-    if (HOST_ONLY.includes(a.type)) return host ? a : 'Tylko gospodarz może to zrobić.'
+    if (HOST_ONLY.includes(a.type) && !host) return 'Tylko gospodarz może to zrobić.'
+    if (a.type === 'settings') {
+      const patch = { ...a.patch }
+      if ('lang' in patch && patch.lang !== 'pl' && patch.lang !== 'en') delete patch.lang
+      if ('customWords' in patch)
+        patch.customWords = Array.isArray(patch.customWords) ? parseCustomWords(patch.customWords.map(String).join('\n')) : []
+      return { type: 'settings', patch }
+    }
+    if (HOST_ONLY.includes(a.type)) return a
     switch (a.type) {
       case 'start': {
         if (!host) return 'Tylko gospodarz może rozpocząć grę.'
@@ -252,7 +262,9 @@ export class Room extends DurableObject<Env> {
   private viewFor(pid: string | null): GameState {
     const s = this.data.state
     const reveal = s.phase === 'ending' || s.phase === 'results'
-    if (reveal || !s.card) return { ...s, usedWords: [] }
+    // własne hasła widzi tylko gospodarz (reszta zna tylko ich liczbę), żeby impostor nie zgadywał z listy
+    const settings = pid === this.data.hostId ? s.settings : { ...s.settings, customWords: (s.settings.customWords ?? []).map(() => '') }
+    if (reveal || !s.card) return { ...s, settings, usedWords: [] }
     const isImp = pid === s.impostorId
     const card = isImp
       ? {
@@ -265,6 +277,7 @@ export class Room extends DurableObject<Env> {
     for (const [voter, target] of Object.entries(s.votes)) votes[voter] = voter === pid ? target : '?'
     return {
       ...s,
+      settings,
       card,
       votes,
       usedWords: [],

@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Stage } from '../scene/Stage'
+import { Stage, useUiScale, useWide } from '../scene/Stage'
 import { CODE_LENGTH, cleanName, normalizeCode, randomRoomCode } from '../net/protocol'
 import { SERVER_URL } from '../net/useRoom'
 import { Plate } from './ui'
-import { Topbar, type UiPrefs } from './Game'
+import { SIDE_RESERVE, Topbar, type UiPrefs } from './Game'
+import { L } from '../i18n'
 
 const NAME_KEY = 'ognisko-klamcow:name'
 const DECOR = ['a', 'b', 'c', 'd', 'e', 'f'].map((id, i) => ({ id, name: '', color: [0, 4, 7, 1, 8, 11][i] }))
@@ -25,86 +26,127 @@ export function Home({
   const [code, setCode] = useState(initialCode)
   const [err, setErr] = useState('')
   const available = !!SERVER_URL
+  const wide = useWide()
+  const uiScale = useUiScale()
 
   const go = (roomCode: string) => {
     const n = cleanName(name)
     if (!n) {
-      setErr('Najpierw wpisz swoje imię.')
+      setErr(L('Najpierw wpisz swoje imię.', 'Enter your name first.'))
       return
     }
     localStorage.setItem(NAME_KEY, n)
     onOnline(roomCode, n)
   }
 
+  const intro = (
+    <div className="intro">
+      <p>
+        <b>{L('Jedna osoba przy ognisku nie zna hasła.', 'One person at the campfire doesn’t know the secret word.')}</b>{' '}
+        {L(
+          'Reszta je zna. Po kolei dajecie podpowiedzi, a na końcu głosujecie, kto kłamie. Impostor w każdej chwili może spróbować odgadnąć hasło. 3–12 graczy.',
+          'Everyone else does. Take turns giving clues, then vote on who is lying. The impostor can try to guess the word at any moment. 3–12 players.',
+        )}
+      </p>
+    </div>
+  )
+  const plates = (
+    <>
+      <Plate tone="lamp">
+        <h2 className="h2">{L('Graj online', 'Play online')}</h2>
+        <p className="small muted">{L('Siedźcie razem przy ognisku i grajcie wspólnie na odległość.', 'Sit around the same fire and play together from anywhere.')}</p>
+        {available ? (
+          <>
+            <label className="field">
+              <span>{L('Twoje imię', 'Your name')}</span>
+              <input
+                className="input"
+                value={name}
+                maxLength={16}
+                placeholder={L('np. Dawid', 'e.g. Alex')}
+                onChange={(e) => {
+                  setName(e.target.value)
+                  setErr('')
+                }}
+                autoFocus={!!initialCode}
+              />
+            </label>
+            {!initialCode && (
+              <button className="btn big wide" onClick={() => go(randomRoomCode())}>
+                {L('Stwórz pokój ▶', 'Create room ▶')}
+              </button>
+            )}
+            <div className="field">
+              <span>{initialCode ? L('Dołączasz do pokoju', 'You are joining room') : L('albo dołącz kodem', 'or join with a code')}</span>
+              <div className="row">
+                <input
+                  className="input grow code-input"
+                  value={code}
+                  placeholder={L('KOD', 'CODE')}
+                  maxLength={CODE_LENGTH}
+                  onChange={(e) => setCode(normalizeCode(e.target.value))}
+                  onKeyDown={(e) => e.key === 'Enter' && code.length === CODE_LENGTH && go(code)}
+                />
+                <button className={`btn${initialCode ? ' big' : ' ghost'}`} disabled={code.length !== CODE_LENGTH} onClick={() => go(code)}>
+                  {L('Dołącz', 'Join')}
+                </button>
+              </div>
+            </div>
+            {err && <p className="err">{err}</p>}
+          </>
+        ) : (
+          <p className="err small">{L('Serwer gry online nie jest jeszcze skonfigurowany.', 'The online game server is not configured yet.')}</p>
+        )}
+      </Plate>
+      <Plate>
+        <h2 className="h2">{L('Jedno urządzenie', 'One device')}</h2>
+        <p className="small muted">
+          {L('Podajecie sobie telefon lub laptopa. Bez internetu i bez zakładania pokoju.', 'Pass a phone or laptop around. No internet, no room needed.')}
+        </p>
+        <button className="btn ghost wide" onClick={onLocal}>
+          {L('Graj na jednym urządzeniu', 'Play on one device')}
+        </button>
+      </Plate>
+    </>
+  )
+  const stage = (
+    <Stage
+      players={DECOR}
+      turnId={null}
+      impostorId={null}
+      mode="idle"
+      instant={false}
+      crt={ui.crt}
+      hideTags
+      wide={wide ? { reserve: Math.round(SIDE_RESERVE * uiScale) } : undefined}
+    />
+  )
+
+  if (wide)
+    return (
+      <div className="app wide home" style={{ '--ui': uiScale } as React.CSSProperties}>
+        <div className="xbg">{stage}</div>
+        <Topbar ui={ui} setUi={setUi} noLogo />
+        <div className="home-title">
+          <h1 className="title-big">{L('Ognisko Kłamców', 'Liars’ Campfire')}</h1>
+          {intro}
+        </div>
+        <aside className="side">
+          <div className="side-stack">{plates}</div>
+        </aside>
+      </div>
+    )
+
   return (
     <div className="app">
       <Topbar ui={ui} setUi={setUi} />
       <main className="main">
         <section className="stage-col">
-          <Stage players={DECOR} turnId={null} impostorId={null} mode="idle" instant={false} crt={ui.crt} hideTags />
-          <div className="intro">
-            <p>
-              <b>Jedna osoba przy ognisku nie zna hasła.</b> Reszta je zna. Po kolei dajecie podpowiedzi, a na końcu głosujecie, kto kłamie.
-              Impostor w każdej chwili może spróbować odgadnąć hasło. 3–12 graczy.
-            </p>
-          </div>
+          {stage}
+          {intro}
         </section>
         <aside className="side">
-          <div className="side-stack">
-            <Plate tone="lamp">
-              <h2 className="h2">Graj online</h2>
-              <p className="small muted">Siedźcie razem przy ognisku i grajcie wspólnie na odległość.</p>
-              {available ? (
-                <>
-                  <label className="field">
-                    <span>Twoje imię</span>
-                    <input
-                      className="input"
-                      value={name}
-                      maxLength={16}
-                      placeholder="np. Dawid"
-                      onChange={(e) => {
-                        setName(e.target.value)
-                        setErr('')
-                      }}
-                      autoFocus={!!initialCode}
-                    />
-                  </label>
-                  {!initialCode && (
-                    <button className="btn big wide" onClick={() => go(randomRoomCode())}>
-                      Stwórz pokój ▶
-                    </button>
-                  )}
-                  <div className="field">
-                    <span>{initialCode ? 'Dołączasz do pokoju' : 'albo dołącz kodem'}</span>
-                    <div className="row">
-                      <input
-                        className="input grow code-input"
-                        value={code}
-                        placeholder="KOD"
-                        maxLength={CODE_LENGTH}
-                        onChange={(e) => setCode(normalizeCode(e.target.value))}
-                        onKeyDown={(e) => e.key === 'Enter' && code.length === CODE_LENGTH && go(code)}
-                      />
-                      <button className={`btn${initialCode ? ' big' : ' ghost'}`} disabled={code.length !== CODE_LENGTH} onClick={() => go(code)}>
-                        Dołącz
-                      </button>
-                    </div>
-                  </div>
-                  {err && <p className="err">{err}</p>}
-                </>
-              ) : (
-                <p className="err small">Serwer gry online nie jest jeszcze skonfigurowany.</p>
-              )}
-            </Plate>
-            <Plate>
-              <h2 className="h2">Jedno urządzenie</h2>
-              <p className="small muted">Podajecie sobie telefon lub laptopa. Bez internetu i bez zakładania pokoju.</p>
-              <button className="btn ghost wide" onClick={onLocal}>
-                Graj na jednym urządzeniu
-              </button>
-            </Plate>
-          </div>
+          <div className="side-stack">{plates}</div>
         </aside>
       </main>
     </div>

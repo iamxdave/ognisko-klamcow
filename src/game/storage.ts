@@ -1,5 +1,6 @@
 import { defaultSettings, initialState } from './engine'
 import type { GameState } from './types'
+import { ALL_CATEGORY_IDS } from './words'
 
 const STORAGE_KEY = 'ognisko-klamcow:state:v1'
 
@@ -8,7 +9,10 @@ export function loadState(): GameState {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return initialState()
     const parsed = { ...initialState(), ...JSON.parse(raw) } as GameState
+    // zapis sprzed wersji językowych: dołącz kategorie, które wtedy nie istniały
+    const legacy = !parsed.settings || !('lang' in parsed.settings)
     parsed.settings = { ...defaultSettings, ...parsed.settings }
+    if (legacy) parsed.settings.categories = [...new Set([...parsed.settings.categories, ...ALL_CATEGORY_IDS.filter((id) => id === 'swiat' || id === 'codzienne')])]
     if (parsed.phase === 'ending') parsed.phase = 'results'
     if (parsed.phase === 'reveal') parsed.revealOpen = false
     return parsed
