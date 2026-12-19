@@ -169,14 +169,14 @@ function stopAmbience() {
   }
 }
 
-// ---------- muzyka: generowana na żywo, inny utwór zależnie od ekranu ----------
-// home: „Pozytywka w ciemności” (ekran startowy), game: spokojna melodia przy ognisku, voting: „Napięcie”
-export type MusicMood = 'home' | 'game' | 'voting'
+// ---------- muzyka: generowana na żywo, inny utwór zależnie od fazy ----------
+// calm: „Pozytywka w ciemności” (ekran startowy i cała gra), voting: „Napięcie” (głosowanie)
+export type MusicMood = 'calm' | 'voting'
 let musicOn = false
 let musicVol = 0.5
 let musicGain: GainNode | null = null
 let musicTimer: number | undefined
-let mood: MusicMood = 'home'
+let mood: MusicMood = 'calm'
 let nextAt = 0
 let step = 0
 
@@ -272,14 +272,6 @@ interface Track {
   play: (i: number, at: number, beat: number) => void
 }
 
-// a-moll: Am – F – C – E (akordy jako półtony od A2 = 110 Hz)
-const CHORDS = [
-  [0, 3, 7],
-  [-4, 0, 3],
-  [3, 7, 10],
-  [-5, -1, 2],
-]
-const MELODY = [12, 15, 19, 17, 15, 12, 10, 12, 8, 12, 15, 12, 10, 7, 10, 14]
 // e-moll pentatonika, 32 kroki (null = pauza)
 const MUSIC_BOX = [
   19, null, 22, 24, 26, null, 24, 22, 19, null, 17, null, 14, null, null, null,
@@ -289,25 +281,7 @@ const MUSIC_BOX_BASS = [-5, -9, -7, -5]
 const TENSION = [12, 15, 19, 20, 12, 15, 19, 15]
 
 const TRACKS: Record<MusicMood, Track> = {
-  game: {
-    beat: 0.75,
-    gain: 1,
-    play(i, at, beat) {
-      const bar = Math.floor(i / 8) % CHORDS.length
-      const chord = CHORDS[bar]
-      if (i % 8 === 0) {
-        for (const n of chord) musicNote(hz(n), at, beat * 8.2, 'sine', 0.05)
-        musicNote(hz(chord[0] - 12), at, beat * 8, 'triangle', 0.07)
-      }
-      // delikatne arpeggio jak szarpana gitara
-      musicNote(hz(chord[i % 3] + 12), at, beat * 1.8, 'triangle', 0.035)
-      if (i % 2 === 0 && Math.random() < 0.7) {
-        const m = MELODY[(i / 2 + bar * 2) % MELODY.length]
-        musicNote(hz(m + 12), at + 0.02, beat * 2.5, 'sine', 0.03)
-      }
-    },
-  },
-  home: {
+  calm: {
     beat: 0.42,
     gain: 1,
     play(i, at, beat) {
@@ -378,7 +352,7 @@ export function setMusic(on: boolean, volume: number) {
   else if (!on || !enabled) stopMusic()
 }
 
-/** zmienia utwór (ekran startowy / gra / głosowanie); stary wycisza się, nowy wchodzi od początku */
+/** zmienia utwór (spokojny / głosowanie); stary wycisza się, nowy wchodzi od początku */
 export function setMusicMood(m: MusicMood) {
   if (m === mood) return
   mood = m

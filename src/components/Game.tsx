@@ -163,7 +163,7 @@ export function Game({
     setRecallOpen(false)
     setAccuseId(null)
     setVoterId(null)
-    setMusicMood(s.phase === 'voting' ? 'voting' : 'game')
+    setMusicMood(s.phase === 'voting' ? 'voting' : 'calm')
   }, [s.phase])
 
   const prevTurn = useRef('')
@@ -308,7 +308,7 @@ export function Game({
       </Topbar>
 
       {wide ? (
-        <aside className="side">{panels}</aside>
+        <aside className={`side${s.phase === 'lobby' ? ' with-foot' : ''}`}>{panels}</aside>
       ) : (
         <main className="main">
           <section className="stage-col">

@@ -136,7 +136,8 @@ p {
 
 @media (max-width: 1000px) {
   .main {
-    grid-template-columns: 1fr;
+    /* minmax(0, …): szeroka zawartość nie może rozepchnąć strony poza ekran telefonu */
+    grid-template-columns: minmax(0, 1fr);
     padding: 4px 12px 16px;
   }
   .stage-col {
@@ -551,6 +552,8 @@ textarea.input.custom-words {
 .pname {
   flex: 1;
   min-width: 0;
+  /* pole z imieniem ma domyślnie ~20 znaków szerokości i rozpychało wiersz gracza na telefonie */
+  width: 0;
   background: transparent;
   border: 0;
   outline: none;
@@ -1418,4 +1421,42 @@ fieldset.plain:disabled * {
 .pick-card.on span::after {
   content: ' ✓';
   color: var(--blood-hi);
+}
+
+/* lobby: przycisk startu przypięty pod przewijanymi ustawieniami */
+.side-foot {
+  display: flex;
+  flex-direction: column;
+}
+.side-foot > .btn {
+  width: 100%;
+}
+.app.wide .side.with-foot {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+.app.wide .side.with-foot > .side-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 6px 8px 12px 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--brass-lo) transparent;
+}
+.app.wide .side.with-foot > .side-foot {
+  flex: none;
+  padding: 10px 8px 6px 6px;
+  border-top: 2px solid rgba(165, 140, 71, 0.35);
+}
+/* telefon / wąski ekran: strona przewija się cała, przycisk przykleja się do dołu ekranu */
+.app:not(.wide) .side-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin-top: 16px;
+  padding: 18px 0 calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, rgba(5, 7, 10, 0.94) 16px);
 }

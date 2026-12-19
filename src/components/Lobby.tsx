@@ -124,196 +124,201 @@ export function Lobby({ c, onStart }: { c: Ctrl; onStart: () => void }) {
   }
 
   return (
-    <div className="side-stack">
-      {net && <Invite code={net.code} />}
+    <>
+      <div className="side-stack side-scroll">
+        {net && <Invite code={net.code} />}
 
-      <Plate>
-        <h2 className="h2">
-          {L('Gracze', 'Players')} <span className="muted">{s.players.length}/{MAX_PLAYERS}</span>
-        </h2>
-        {!net && (
-          <div className="row">
-            <input
-              className="input grow"
-              placeholder={full ? L('Komplet przy ognisku', 'The campfire is full') : L('Imię gracza…', 'Player name…')}
-              value={name}
-              maxLength={16}
-              disabled={full}
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && add(name)}
-            />
-            <button className="btn" disabled={full || !name.trim()} onClick={() => add(name)}>
-              {L('Dodaj', 'Add')}
-            </button>
-          </div>
-        )}
-        <ul className="plist">
-          {s.players.map((p, i) => {
-            const mine = !net || p.id === net.me
-            return (
-              <li key={p.id} className={isOnline(c, p.id) ? '' : 'offline'}>
-                {net && <span className={`dot${isOnline(c, p.id) ? ' on' : ''}`} title={isOnline(c, p.id) ? 'online' : 'offline'} />}
-                <Avatar color={p.color} size={20} />
-                {mine ? <NameEdit p={p} c={c} /> : <span className="pname">{p.name}</span>}
-                {net && p.id === net.hostId && <span className="tagmini lamp-bg">{L('gospodarz', 'host')}</span>}
-                {net && p.id === net.me && <span className="tagmini">{L('Ty', 'You')}</span>}
-                <span className="score" title={L('Punkty', 'Points')}>
-                  {p.score} {L('pkt', 'pts')}
-                </span>
-                {host && (
-                  <>
-                    <button className="icon" disabled={i === 0} onClick={() => act({ type: 'movePlayer', id: p.id, dir: -1 })} aria-label={L('W górę', 'Up')}>
-                      ▲
-                    </button>
-                    <button
-                      className="icon"
-                      disabled={i === s.players.length - 1}
-                      onClick={() => act({ type: 'movePlayer', id: p.id, dir: 1 })}
-                      aria-label={L('W dół', 'Down')}
-                    >
-                      ▼
-                    </button>
-                    {(!net || p.id !== net.me) && (
-                      <button className="icon danger" onClick={() => act({ type: 'removePlayer', id: p.id })} aria-label={L('Usuń', 'Remove')}>
-                        ✕
-                      </button>
-                    )}
-                  </>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-        {!net && s.players.length === 0 && (
-          <p className="muted small">
-            {L(
-              'Dodajcie się w kolejności, w jakiej siedzicie — tak samo staniecie przy ognisku.',
-              'Add yourselves in the order you are sitting — that is how you will stand around the fire.',
-            )}
-          </p>
-        )}
-        {net && s.players.length < MIN_PLAYERS && (
-          <p className="muted small">{L(`Czekamy na graczy… potrzeba co najmniej ${MIN_PLAYERS}.`, `Waiting for players… at least ${MIN_PLAYERS} needed.`)}</p>
-        )}
-        {net && host && offline.length > 0 && (
-          <p className="muted small">
-            {L('Gracze bez połączenia', 'Disconnected players')}: {offline.map((p) => p.name).join(', ')}.{' '}
-            {L('Możesz ich usunąć (✕).', 'You can remove them (✕).')}
-          </p>
-        )}
-        <div className="row wrap">
-          {!net && s.players.length < MIN_PLAYERS + 2 && (
-            <button className="btn ghost small" onClick={addSamples}>
-              {L('+ przykładowi gracze', '+ sample players')}
-            </button>
-          )}
-          {host && s.players.some((p) => p.score) && (
-            <button className="btn ghost small" onClick={() => act({ type: 'resetScores' })}>
-              {L('Zeruj punkty', 'Reset points')}
-            </button>
-          )}
-        </div>
-      </Plate>
-
-      <Plate>
-        <h2 className="h2">
-          {L('Zasady stołu', 'Table rules')} {!host && <span className="muted small">— {L('ustawia', 'set by')} {nameOf(c, net?.hostId)}</span>}
-        </h2>
-        <fieldset className="plain" disabled={!host}>
-          <label className="field">
-            <span>{L('Język haseł', 'Word language')}</span>
-            <Seg<Lang>
-              value={lang}
-              options={[
-                { value: 'pl', label: 'Polski' },
-                { value: 'en', label: 'English' },
-              ]}
-              onChange={(l) => set({ lang: l })}
-            />
-          </label>
-          <label className="field">
-            <span>{L('Rundy podpowiedzi', 'Clue rounds')}</span>
-            <Seg<number> value={st.rounds} options={[1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }))} onChange={(rounds) => set({ rounds })} />
-          </label>
-          <label className="field">
-            <span>{L('Podpowiedź dla impostora', 'Hint for the impostor')}</span>
-            <Seg<HintMode>
-              value={st.hintMode}
-              options={[
-                { value: 'none', label: L('Brak', 'None') },
-                { value: 'category', label: L('Kategoria', 'Category') },
-                { value: 'word', label: L('+ skojarzenie', '+ association') },
-              ]}
-              onChange={(hintMode) => set({ hintMode })}
-            />
-          </label>
-          <label className="field">
-            <span>{L('Głosowanie', 'Voting')}</span>
-            <Seg<VoteMode>
-              value={st.voteMode}
-              options={[
-                { value: 'secret', label: net ? L('Każdy głosuje', 'Everyone votes') : L('Tajne (po kolei)', 'Secret (in turns)') },
-                { value: 'open', label: net ? L('Gospodarz wskazuje', 'Host points') : L('Wspólne', 'Together') },
-              ]}
-              onChange={(voteMode) => set({ voteMode })}
-            />
-          </label>
-          <label className="check">
-            <input type="checkbox" checked={st.lastChance} onChange={(e) => set({ lastChance: e.target.checked })} />
-            <span>{L('Ostatnia szansa: złapany impostor może jeszcze zgadnąć hasło', 'Last chance: a caught impostor can still guess the word')}</span>
-          </label>
-          <div className="field">
-            <span>
-              {L('Kategorie', 'Categories')} <span className="muted">({L(`${wordCount(lang)} haseł`, `${wordCount(lang)} words`)})</span>
-            </span>
-            <div className="chips">
-              {cats.map((cat) => (
-                <button key={cat.id} type="button" className={`chip${st.categories.includes(cat.id) ? ' on' : ''}`} onClick={() => toggleCat(cat.id)}>
-                  {cat.name}
-                </button>
-              ))}
-              {custom.length > 0 && (
-                <button
-                  type="button"
-                  className={`chip${st.categories.includes(CUSTOM_ID) ? ' on' : ''}`}
-                  onClick={() => toggleCat(CUSTOM_ID)}
-                >
-                  {customCategoryName(lang)} ({custom.length})
-                </button>
-              )}
-              <button
-                type="button"
-                className="chip all"
-                onClick={() => set({ categories: custom.length ? [...ALL_CATEGORY_IDS, CUSTOM_ID] : ALL_CATEGORY_IDS })}
-              >
-                {L('wszystkie', 'all')}
+        <Plate>
+          <h2 className="h2">
+            {L('Gracze', 'Players')} <span className="muted">{s.players.length}/{MAX_PLAYERS}</span>
+          </h2>
+          {!net && (
+            <div className="row">
+              <input
+                className="input grow"
+                placeholder={full ? L('Komplet przy ognisku', 'The campfire is full') : L('Imię gracza…', 'Player name…')}
+                value={name}
+                maxLength={16}
+                disabled={full}
+                onChange={(e) => setName(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && add(name)}
+              />
+              <button className="btn" disabled={full || !name.trim()} onClick={() => add(name)}>
+                {L('Dodaj', 'Add')}
               </button>
             </div>
+          )}
+          <ul className="plist">
+            {s.players.map((p, i) => {
+              const mine = !net || p.id === net.me
+              return (
+                <li key={p.id} className={isOnline(c, p.id) ? '' : 'offline'}>
+                  {net && <span className={`dot${isOnline(c, p.id) ? ' on' : ''}`} title={isOnline(c, p.id) ? 'online' : 'offline'} />}
+                  <Avatar color={p.color} size={20} />
+                  {mine ? <NameEdit p={p} c={c} /> : <span className="pname">{p.name}</span>}
+                  {net && p.id === net.hostId && <span className="tagmini lamp-bg">{L('gospodarz', 'host')}</span>}
+                  {net && p.id === net.me && <span className="tagmini">{L('Ty', 'You')}</span>}
+                  <span className="score" title={L('Punkty', 'Points')}>
+                    {p.score} {L('pkt', 'pts')}
+                  </span>
+                  {host && (
+                    <>
+                      <button className="icon" disabled={i === 0} onClick={() => act({ type: 'movePlayer', id: p.id, dir: -1 })} aria-label={L('W górę', 'Up')}>
+                        ▲
+                      </button>
+                      <button
+                        className="icon"
+                        disabled={i === s.players.length - 1}
+                        onClick={() => act({ type: 'movePlayer', id: p.id, dir: 1 })}
+                        aria-label={L('W dół', 'Down')}
+                      >
+                        ▼
+                      </button>
+                      {(!net || p.id !== net.me) && (
+                        <button className="icon danger" onClick={() => act({ type: 'removePlayer', id: p.id })} aria-label={L('Usuń', 'Remove')}>
+                          ✕
+                        </button>
+                      )}
+                    </>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+          {!net && s.players.length === 0 && (
+            <p className="muted small">
+              {L(
+                'Dodajcie się w kolejności, w jakiej siedzicie — tak samo staniecie przy ognisku.',
+                'Add yourselves in the order you are sitting — that is how you will stand around the fire.',
+              )}
+            </p>
+          )}
+          {net && s.players.length < MIN_PLAYERS && (
+            <p className="muted small">{L(`Czekamy na graczy… potrzeba co najmniej ${MIN_PLAYERS}.`, `Waiting for players… at least ${MIN_PLAYERS} needed.`)}</p>
+          )}
+          {net && host && offline.length > 0 && (
+            <p className="muted small">
+              {L('Gracze bez połączenia', 'Disconnected players')}: {offline.map((p) => p.name).join(', ')}.{' '}
+              {L('Możesz ich usunąć (✕).', 'You can remove them (✕).')}
+            </p>
+          )}
+          <div className="row wrap">
+            {!net && s.players.length < MIN_PLAYERS + 2 && (
+              <button className="btn ghost small" onClick={addSamples}>
+                {L('+ przykładowi gracze', '+ sample players')}
+              </button>
+            )}
+            {host && s.players.some((p) => p.score) && (
+              <button className="btn ghost small" onClick={() => act({ type: 'resetScores' })}>
+                {L('Zeruj punkty', 'Reset points')}
+              </button>
+            )}
           </div>
-          <CustomWords
-            host={host}
-            words={custom}
-            onSave={(words) =>
-              set({
-                customWords: words,
-                // po wklejeniu gramy tylko własnymi; inne kategorie można dołączyć kliknięciem
-                categories: words.length ? [CUSTOM_ID] : st.categories.filter((x) => x !== CUSTOM_ID).length ? st.categories.filter((x) => x !== CUSTOM_ID) : ALL_CATEGORY_IDS,
-              })
-            }
-          />
-        </fieldset>
-      </Plate>
-
-      {host ? (
-        <button className="btn big" disabled={!canStart} onClick={onStart}>
-          {canStart ? L('Rozpal ognisko ▶', 'Light the fire ▶') : L(`Potrzeba min. ${MIN_PLAYERS} graczy`, `At least ${MIN_PLAYERS} players needed`)}
-        </button>
-      ) : (
-        <Plate>
-          <p className="center">{L(`Czekamy, aż ${nameOf(c, net?.hostId)} rozpali ognisko…`, `Waiting for ${nameOf(c, net?.hostId)} to light the fire…`)}</p>
         </Plate>
-      )}
-    </div>
+
+        <Plate>
+          <h2 className="h2">
+            {L('Zasady stołu', 'Table rules')} {!host && <span className="muted small">— {L('ustawia', 'set by')} {nameOf(c, net?.hostId)}</span>}
+          </h2>
+          <fieldset className="plain" disabled={!host}>
+            <label className="field">
+              <span>{L('Język haseł', 'Word language')}</span>
+              <Seg<Lang>
+                value={lang}
+                options={[
+                  { value: 'pl', label: 'Polski' },
+                  { value: 'en', label: 'English' },
+                ]}
+                onChange={(l) => set({ lang: l })}
+              />
+            </label>
+            <label className="field">
+              <span>{L('Rundy podpowiedzi', 'Clue rounds')}</span>
+              <Seg<number> value={st.rounds} options={[1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }))} onChange={(rounds) => set({ rounds })} />
+            </label>
+            <label className="field">
+              <span>{L('Podpowiedź dla impostora', 'Hint for the impostor')}</span>
+              <Seg<HintMode>
+                value={st.hintMode}
+                options={[
+                  { value: 'none', label: L('Brak', 'None') },
+                  { value: 'category', label: L('Kategoria', 'Category') },
+                  { value: 'word', label: L('+ skojarzenie', '+ association') },
+                ]}
+                onChange={(hintMode) => set({ hintMode })}
+              />
+            </label>
+            <label className="field">
+              <span>{L('Głosowanie', 'Voting')}</span>
+              <Seg<VoteMode>
+                value={st.voteMode}
+                options={[
+                  { value: 'secret', label: net ? L('Każdy głosuje', 'Everyone votes') : L('Tajne (po kolei)', 'Secret (in turns)') },
+                  { value: 'open', label: net ? L('Gospodarz wskazuje', 'Host points') : L('Wspólne', 'Together') },
+                ]}
+                onChange={(voteMode) => set({ voteMode })}
+              />
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={st.lastChance} onChange={(e) => set({ lastChance: e.target.checked })} />
+              <span>{L('Ostatnia szansa: złapany impostor może jeszcze zgadnąć hasło', 'Last chance: a caught impostor can still guess the word')}</span>
+            </label>
+            <div className="field">
+              <span>
+                {L('Kategorie', 'Categories')} <span className="muted">({L(`${wordCount(lang)} haseł`, `${wordCount(lang)} words`)})</span>
+              </span>
+              <div className="chips">
+                {cats.map((cat) => (
+                  <button key={cat.id} type="button" className={`chip${st.categories.includes(cat.id) ? ' on' : ''}`} onClick={() => toggleCat(cat.id)}>
+                    {cat.name}
+                  </button>
+                ))}
+                {custom.length > 0 && (
+                  <button
+                    type="button"
+                    className={`chip${st.categories.includes(CUSTOM_ID) ? ' on' : ''}`}
+                    onClick={() => toggleCat(CUSTOM_ID)}
+                  >
+                    {customCategoryName(lang)} ({custom.length})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="chip all"
+                  onClick={() => set({ categories: custom.length ? [...ALL_CATEGORY_IDS, CUSTOM_ID] : ALL_CATEGORY_IDS })}
+                >
+                  {L('wszystkie', 'all')}
+                </button>
+              </div>
+            </div>
+            <CustomWords
+              host={host}
+              words={custom}
+              onSave={(words) =>
+                set({
+                  customWords: words,
+                  // po wklejeniu gramy tylko własnymi; inne kategorie można dołączyć kliknięciem
+                  categories: words.length ? [CUSTOM_ID] : st.categories.filter((x) => x !== CUSTOM_ID).length ? st.categories.filter((x) => x !== CUSTOM_ID) : ALL_CATEGORY_IDS,
+                })
+              }
+            />
+          </fieldset>
+        </Plate>
+      </div>
+
+      {/* start zawsze na wierzchu: ustawienia przewijają się nad nim, nie trzeba zjeżdżać na dół */}
+      <div className="side-foot">
+        {host ? (
+          <button className="btn big" disabled={!canStart} onClick={onStart}>
+            {canStart ? L('Rozpal ognisko ▶', 'Light the fire ▶') : L(`Potrzeba min. ${MIN_PLAYERS} graczy`, `At least ${MIN_PLAYERS} players needed`)}
+          </button>
+        ) : (
+          <Plate>
+            <p className="center">{L(`Czekamy, aż ${nameOf(c, net?.hostId)} rozpali ognisko…`, `Waiting for ${nameOf(c, net?.hostId)} to light the fire…`)}</p>
+          </Plate>
+        )}
+      </div>
+    </>
   )
 }
 

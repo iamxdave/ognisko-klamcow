@@ -26,8 +26,8 @@ export function Home({
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '')
   const [code, setCode] = useState(initialCode)
   const [err, setErr] = useState('')
-  // ekran startowy ma własną muzykę („Pozytywka w ciemności”); gra sama przełącza ją po fazie (Game.tsx)
-  useEffect(() => setMusicMood('home'), [])
+  // „Pozytywka w ciemności” gra na ekranie startowym i w całej grze; przy głosowaniu Game.tsx włącza „Napięcie”
+  useEffect(() => setMusicMood('calm'), [])
   const available = !!SERVER_URL
   const wide = useWide()
   const uiScale = useUiScale()
