@@ -1401,3 +1401,21 @@ fieldset.plain:disabled * {
 .app.wide .home-title .intro {
   zoom: var(--ui, 1);
 }
+/* podgląd podpowiedzi po najechaniu: mniejszy, z przyciszonym „Imię mówi:” */
+.bubble.peek {
+  font-size: max(12px, 1.7cqw);
+}
+.bubble.peek .peek-who {
+  color: var(--lamp);
+  opacity: 0.85;
+}
+/* oddany głos (można go zmienić kliknięciem innej osoby) */
+.pick-card.on {
+  box-shadow: 0 0 0 2px var(--blood-hi);
+  background: #2a0f12;
+  color: var(--enamel);
+}
+.pick-card.on span::after {
+  content: ' ✓';
+  color: var(--blood-hi);
+}

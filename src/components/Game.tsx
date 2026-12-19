@@ -157,14 +157,12 @@ export function Game({
   const [confirmQuit, setConfirmQuit] = useState(false)
   /** tajne głosowanie: kto teraz głosuje na tym urządzeniu i na kogo wskazał (czeka na zatwierdzenie) */
   const [voterId, setVoterId] = useState<string | null>(null)
-  const [votePending, setVotePending] = useState<string | null>(null)
 
   useEffect(() => {
     setGuessOpen(false)
     setRecallOpen(false)
     setAccuseId(null)
     setVoterId(null)
-    setVotePending(null)
   }, [s.phase])
 
   const prevTurn = useRef('')
@@ -205,19 +203,24 @@ export function Game({
   const bubble =
     (s.phase === 'clues' || s.phase === 'voting') && lastClue?.text ? { playerId: lastClue.playerId, text: lastClue.text, key: lastClue.id } : null
   const inGame = s.phase !== 'lobby' && s.phase !== 'results'
-  // po najechaniu na gracza, który już dał podpowiedź, nad nim pojawia się to, co powiedział
+  // po najechaniu na gracza, który już dał podpowiedź w bieżącej rundzie, nad nim pojawia się: „Imię mówi: „…””
   const peek: Record<string, string> = {}
   if (s.phase === 'clues' || s.phase === 'voting')
-    for (const cl of s.clues) {
-      const t = cl.text ?? L('pominięto turę', 'turn skipped')
-      peek[cl.playerId] = peek[cl.playerId] ? `${peek[cl.playerId]} · ${t}` : t
-    }
+    for (const cl of s.clues)
+      if (cl.round === s.round) peek[cl.playerId] = cl.text ? L(`„${cl.text}”`, `“${cl.text}”`) : L('(pominięto turę)', '(turn skipped)')
 
   // wskazywanie na scenie: przy wspólnym głosowaniu prowadzący, przy tajnym ten, kto właśnie głosuje
   const secret = s.settings.voteMode === 'secret'
-  const castingId = secret ? (net ? (s.votes[net.me] ? null : net.me) : voterId) : null
-  const scenePick =
-    s.phase === 'voting' && !votePending && !accuseId ? (secret ? castingId !== null : isHost(c)) : false
+  // głos można zmieniać, dopóki wszyscy nie zagłosują (online); oddaje się go od razu, bez zatwierdzania
+  const castingId = secret ? (net ? net.me : voterId) : null
+  const scenePick = s.phase === 'voting' && !accuseId ? (secret ? castingId !== null : isHost(c)) : false
+  const castVote = (targetId: string) => {
+    const v = net ? net.me : voterId
+    if (!v || targetId === v || s.votes[v] === targetId) return
+    sfx.vote()
+    act({ type: 'vote', voterId: v, targetId })
+    if (!net) setVoterId(null)
+  }
 
   const stage = (
     <Stage
@@ -232,7 +235,7 @@ export function Game({
       pickExclude={castingId}
       interactive={s.phase === 'clues' || s.phase === 'voting'}
       peek={s.phase === 'clues' || s.phase === 'voting' ? peek : undefined}
-      onPick={(id) => (secret ? setVotePending(id) : setAccuseId(id))}
+      onPick={(id) => (secret ? castVote(id) : setAccuseId(id))}
       onEnd={onEnd}
       crt={ui.crt}
       meId={net?.me ?? null}
@@ -259,8 +262,7 @@ export function Game({
           onAccuse={setAccuseId}
           voterId={voterId}
           setVoterId={setVoterId}
-          pending={votePending}
-          setPending={setVotePending}
+          onVote={castVote}
         />
       )}
       {s.phase === 'ending' && <EndingPanel s={s} onSkip={onEnd} />}

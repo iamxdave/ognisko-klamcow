@@ -207,7 +207,7 @@ export function Stage({
           className="bubble peek"
           style={{ left: `clamp(14%, ${pct(pos[peekIdx].x, W)}, 86%)`, top: pct(pos[peekIdx].y - 25, H) }}
         >
-          <b>{players[peekIdx].name}:</b> {peek![hoverId!]}
+          <span className="peek-who">{L(`${players[peekIdx].name} mówi:`, `${players[peekIdx].name} said:`)}</span> {peek![hoverId!]}
         </div>
       )}
       {bubble && bubbleIdx >= 0 && mode === 'idle' && !showPeek && (

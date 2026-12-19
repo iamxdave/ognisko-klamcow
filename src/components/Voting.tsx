@@ -6,11 +6,11 @@ import { Avatar, Modal, Plate } from './ui'
 import { isHost, isOnline, nameOf, type Ctrl } from './ctrl'
 import { L } from '../i18n'
 
-function VoteGrid({ players, onPick }: { players: Player[]; onPick: (id: string) => void }) {
+function VoteGrid({ players, onPick, selected }: { players: Player[]; onPick: (id: string) => void; selected?: string }) {
   return (
     <div className="pick-grid">
       {players.map((p) => (
-        <button key={p.id} className="pick-card" onClick={() => onPick(p.id)}>
+        <button key={p.id} className={`pick-card${p.id === selected ? ' on' : ''}`} aria-pressed={p.id === selected} onClick={() => onPick(p.id)}>
           <Avatar color={p.color} size={28} />
           <span>{p.name}</span>
         </button>
@@ -25,8 +25,7 @@ export function VotePanel({
   onAccuse,
   voterId,
   setVoterId,
-  pending,
-  setPending,
+  onVote,
 }: {
   c: Ctrl
   onGuess: () => void
@@ -34,9 +33,8 @@ export function VotePanel({
   /** jedno urządzenie: kto właśnie głosuje (po przekazaniu urządzenia) */
   voterId: string | null
   setVoterId: (id: string | null) => void
-  /** wskazany podejrzany, czeka na zatwierdzenie */
-  pending: string | null
-  setPending: (id: string | null) => void
+  /** oddaje (albo zmienia) głos od razu, bez zatwierdzania */
+  onVote: (targetId: string) => void
 }) {
   const { s, act, net } = c
   const [voter, setVoter] = useState<Player | null>(null)
@@ -72,7 +70,7 @@ export function VotePanel({
                   {L('Głosuje', 'Voting:')} <b>{nameOf(c, voterId)}</b>
                   {L(': wskaż impostora przy ognisku albo wybierz z listy.', ' — point at the impostor by the fire or pick from the list.')}
                 </p>
-                <VoteGrid players={s.players.filter((p) => p.id !== voterId)} onPick={setPending} />
+                <VoteGrid players={s.players.filter((p) => p.id !== voterId)} onPick={onVote} />
                 <button className="btn ghost small" onClick={() => setVoterId(null)}>
                   {L('Wróć', 'Back')}
                 </button>
@@ -92,21 +90,18 @@ export function VotePanel({
         )}
         {s.settings.voteMode === 'secret' && net && (
           <>
-            {!myVote ? (
-              <>
-                <p className="small">
-                  {L(
+            <p className="small">
+              {!myVote
+                ? L(
                     'Kto jest impostorem? Wskaż postać przy ognisku albo wybierz z listy. Twój głos jest tajny.',
                     'Who is the impostor? Point at a figure by the fire or pick from the list. Your vote is secret.',
+                  )
+                : L(
+                    `Twój głos: ${nameOf(c, myVote)}. Możesz go zmienić, dopóki wszyscy nie zagłosują.`,
+                    `Your vote: ${nameOf(c, myVote)}. You can change it until everyone has voted.`,
                   )}
-                </p>
-                <VoteGrid players={s.players.filter((p) => p.id !== net.me)} onPick={setPending} />
-              </>
-            ) : (
-              <p className="small">
-                {L('Twój głos', 'Your vote')}: <b>{nameOf(c, myVote)}</b>. {L('Czekamy na resztę…', 'Waiting for the others…')}
-              </p>
-            )}
+            </p>
+            <VoteGrid players={s.players.filter((p) => p.id !== net.me)} onPick={onVote} selected={myVote} />
             {secretList}
             {host && voted > 0 && voted < s.players.length && (
               <button className="btn ghost small" onClick={() => act({ type: 'forceVotes' })}>
@@ -146,35 +141,6 @@ export function VotePanel({
           </button>
         </div>
       </Plate>
-
-      {pending && (
-        <Modal onClose={() => setPending(null)}>
-          <div className="reveal">
-            <Avatar color={s.players.find((p) => p.id === pending)?.color ?? 0} size={64} />
-            <h3 className="h2">
-              {net
-                ? L(`Głosujesz na: ${nameOf(c, pending)}?`, `Vote for ${nameOf(c, pending)}?`)
-                : L(`${nameOf(c, voterId ?? '')} głosuje na: ${nameOf(c, pending)}?`, `${nameOf(c, voterId ?? '')} votes for ${nameOf(c, pending)}?`)}
-            </h3>
-            <div className="row center">
-              <button className="btn ghost" onClick={() => setPending(null)}>
-                {L('Zmień', 'Change')}
-              </button>
-              <button
-                className="btn danger"
-                onClick={() => {
-                  sfx.vote()
-                  act({ type: 'vote', voterId: net?.me ?? voterId ?? '', targetId: pending })
-                  setPending(null)
-                  setVoterId(null)
-                }}
-              >
-                {L('Oddaję głos', 'Cast vote')}
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
 
       {voter && (
         <Modal onClose={() => setVoter(null)}>
