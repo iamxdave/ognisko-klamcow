@@ -169,13 +169,108 @@ function stopAmbience() {
   }
 }
 
-// ---------- muzyka: spokojna, mroczna melodia przy ognisku (generowana na żywo) ----------
+// ---------- muzyka: generowana na żywo, inny utwór zależnie od ekranu ----------
+// home: „Pozytywka w ciemności” (ekran startowy), game: spokojna melodia przy ognisku, voting: „Napięcie”
+export type MusicMood = 'home' | 'game' | 'voting'
 let musicOn = false
 let musicVol = 0.5
 let musicGain: GainNode | null = null
 let musicTimer: number | undefined
+let mood: MusicMood = 'home'
 let nextAt = 0
 let step = 0
+
+const hz = (semi: number) => 110 * 2 ** (semi / 12)
+/** muzyka ma być tłem: przy suwaku na 100% to połowa dawnej głośności (−6 dB) */
+const MUSIC_LEVEL = 0.45
+
+/** obwiednia nuty; gain zaczyna od 0, bo start źródła o ułamek próbki przed automatyką dawałby klik */
+function envelope(g: GainNode, at: number, vol: number, att: number, dur: number) {
+  g.gain.value = 0
+  g.gain.setValueAtTime(0.0001, at)
+  g.gain.linearRampToValueAtTime(vol, at + att)
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+}
+
+function musicNote(freq: number, at: number, dur: number, type: OscillatorType, vol: number, att = Math.min(0.4, dur / 3)) {
+  if (!ac || !musicGain) return
+  const o = ac.createOscillator()
+  const g = ac.createGain()
+  o.type = type
+  o.frequency.value = freq
+  envelope(g, at, vol, att, dur)
+  o.connect(g).connect(musicGain)
+  o.start(at)
+  o.stop(at + dur + 0.05)
+}
+
+/** kalimba: ton podstawowy i krótki, wysoki alikwot */
+function kalimba(freq: number, at: number, vol: number) {
+  for (const [mul, k, dur] of [
+    [1, 1, 1.5],
+    [4.95, 0.18, 0.22],
+  ])
+    musicNote(freq * mul, at, dur, 'sine', vol * k, 0.006)
+}
+
+/** uderzenie serca: krótki, opadający ton */
+function thump(at: number, vol: number) {
+  if (!ac || !musicGain) return
+  const o = ac.createOscillator()
+  const g = ac.createGain()
+  o.type = 'sine'
+  o.frequency.setValueAtTime(78, at)
+  o.frequency.exponentialRampToValueAtTime(42, at + 0.16)
+  envelope(g, at, vol, 0.006, 0.28)
+  o.connect(g).connect(musicGain)
+  o.start(at)
+  o.stop(at + 0.32)
+}
+
+// szarpana struna (Karplus-Strong); bufory liczone raz na wysokość dźwięku
+const ksCache = new Map<string, { buf: AudioBuffer; rate: number }>()
+function pluck(freq: number, at: number, vol: number, dur: number, decay: number, cutoff: number) {
+  if (!ac || !musicGain) return
+  const key = `${freq.toFixed(2)}|${dur}|${decay}`
+  let ks = ksCache.get(key)
+  if (!ks) {
+    const sr = ac.sampleRate
+    const n = Math.max(2, Math.round(sr / freq))
+    const buf = ac.createBuffer(1, Math.floor(sr * dur), sr)
+    const d = buf.getChannelData(0)
+    const ring = new Float32Array(n)
+    let prev = 0
+    for (let i = 0; i < n; i++) ring[i] = prev = prev * 0.5 + (Math.random() * 2 - 1) * 0.5
+    for (let i = 0; i < d.length; i++) {
+      const j = i % n
+      d[i] = ring[j]
+      ring[j] = decay * 0.5 * (ring[j] + ring[(j + 1) % n])
+    }
+    ks = { buf, rate: (freq * (n + 0.5)) / sr }
+    ksCache.set(key, ks)
+  }
+  const src = ac.createBufferSource()
+  const lp = ac.createBiquadFilter()
+  const g = ac.createGain()
+  src.buffer = ks.buf
+  src.playbackRate.value = ks.rate
+  lp.type = 'lowpass'
+  lp.frequency.value = cutoff
+  g.gain.value = 0
+  g.gain.setValueAtTime(0.0001, at)
+  g.gain.linearRampToValueAtTime(vol, at + 0.004)
+  g.gain.setValueAtTime(vol, at + dur * 0.6)
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+  src.connect(lp).connect(g).connect(musicGain)
+  src.start(at)
+  src.stop(at + dur + 0.05)
+}
+
+interface Track {
+  beat: number
+  gain: number
+  play: (i: number, at: number, beat: number) => void
+}
 
 // a-moll: Am – F – C – E (akordy jako półtony od A2 = 110 Hz)
 const CHORDS = [
@@ -185,39 +280,68 @@ const CHORDS = [
   [-5, -1, 2],
 ]
 const MELODY = [12, 15, 19, 17, 15, 12, 10, 12, 8, 12, 15, 12, 10, 7, 10, 14]
-const hz = (semi: number) => 110 * 2 ** (semi / 12)
+// e-moll pentatonika, 32 kroki (null = pauza)
+const MUSIC_BOX = [
+  19, null, 22, 24, 26, null, 24, 22, 19, null, 17, null, 14, null, null, null,
+  19, null, 22, 26, 29, null, 26, 24, 22, null, 24, 22, 19, null, null, null,
+]
+const MUSIC_BOX_BASS = [-5, -9, -7, -5]
+const TENSION = [12, 15, 19, 20, 12, 15, 19, 15]
 
-function musicNote(freq: number, at: number, dur: number, type: OscillatorType, vol: number) {
-  if (!ac || !musicGain) return
-  const o = ac.createOscillator()
-  const g = ac.createGain()
-  o.type = type
-  o.frequency.value = freq
-  g.gain.setValueAtTime(0.0001, at)
-  g.gain.linearRampToValueAtTime(vol, at + Math.min(0.4, dur / 3))
-  g.gain.exponentialRampToValueAtTime(0.0001, at + dur)
-  o.connect(g).connect(musicGain)
-  o.start(at)
-  o.stop(at + dur + 0.05)
+const TRACKS: Record<MusicMood, Track> = {
+  game: {
+    beat: 0.75,
+    gain: 1,
+    play(i, at, beat) {
+      const bar = Math.floor(i / 8) % CHORDS.length
+      const chord = CHORDS[bar]
+      if (i % 8 === 0) {
+        for (const n of chord) musicNote(hz(n), at, beat * 8.2, 'sine', 0.05)
+        musicNote(hz(chord[0] - 12), at, beat * 8, 'triangle', 0.07)
+      }
+      // delikatne arpeggio jak szarpana gitara
+      musicNote(hz(chord[i % 3] + 12), at, beat * 1.8, 'triangle', 0.035)
+      if (i % 2 === 0 && Math.random() < 0.7) {
+        const m = MELODY[(i / 2 + bar * 2) % MELODY.length]
+        musicNote(hz(m + 12), at + 0.02, beat * 2.5, 'sine', 0.03)
+      }
+    },
+  },
+  home: {
+    beat: 0.42,
+    gain: 1,
+    play(i, at, beat) {
+      if (i % 8 === 0) {
+        const b = MUSIC_BOX_BASS[Math.floor(i / 8) % 4]
+        musicNote(hz(b), at, beat * 8.5, 'sine', 0.06, 1.0)
+        musicNote(hz(b + 7), at, beat * 8.5, 'sine', 0.025, 1.4)
+      }
+      // co drugi przebieg melodii gubi pojedyncze nuty, żeby nie brzmiała jak pętla
+      const n = MUSIC_BOX[i % 32]
+      if (n !== null && (Math.floor(i / 32) % 2 === 0 || Math.random() > 0.2)) kalimba(hz(n), at, 0.085)
+    },
+  },
+  voting: {
+    beat: 0.4,
+    gain: 1,
+    play(i, at, beat) {
+      const k = i % 8
+      const t = [0, 0, -1, -1][Math.floor(i / 8) % 4] // co dwa takty pół tonu niżej
+      if (k === 0) thump(at, 0.28)
+      if (k === 1) thump(at, 0.16)
+      if (i % 16 === 0) musicNote(hz(-12 + t), at, beat * 16.5, 'triangle', 0.045, 1.2)
+      else if (i % 16 === 8) musicNote(hz(-12 + t), at, beat * 8.5, 'triangle', 0.045, 0.3)
+      pluck(hz(TENSION[k] + t), at, k % 4 === 0 ? 0.05 : 0.035, 0.5, 0.985, 2000)
+    },
+  },
 }
 
 function scheduleMusic() {
   if (!ac || !musicGain) return
-  const beat = 0.75
+  const track = TRACKS[mood]
   while (nextAt < ac.currentTime + 1.5) {
-    const bar = Math.floor(step / 8) % CHORDS.length
-    const chord = CHORDS[bar]
-    if (step % 8 === 0) {
-      for (const n of chord) musicNote(hz(n), nextAt, beat * 8.2, 'sine', 0.05)
-      musicNote(hz(chord[0] - 12), nextAt, beat * 8, 'triangle', 0.07)
-    }
-    // delikatne arpeggio jak szarpana gitara
-    musicNote(hz(chord[step % 3] + 12), nextAt, beat * 1.8, 'triangle', 0.035)
-    if (step % 2 === 0 && Math.random() < 0.7) {
-      const m = MELODY[(step / 2 + bar * 2) % MELODY.length]
-      musicNote(hz(m + 12), nextAt + 0.02, beat * 2.5, 'sine', 0.03)
-    }
-    nextAt += beat
+    track.play(step, nextAt, track.beat)
+    nextAt += track.beat
     step++
   }
 }
@@ -226,9 +350,11 @@ function startMusic() {
   const a = ctx()
   if (!a || !master || musicTimer !== undefined) return
   musicGain = a.createGain()
-  musicGain.gain.value = musicVol * 0.9
+  musicGain.gain.value = 0
+  musicGain.gain.setTargetAtTime(musicVol * MUSIC_LEVEL * TRACKS[mood].gain, a.currentTime, 0.15)
   musicGain.connect(master)
   nextAt = a.currentTime + 0.1
+  step = 0
   musicTimer = window.setInterval(scheduleMusic, 250)
   scheduleMusic()
 }
@@ -247,9 +373,19 @@ function stopMusic() {
 export function setMusic(on: boolean, volume: number) {
   musicVol = volume
   musicOn = on
-  if (musicGain && ac) musicGain.gain.setTargetAtTime(volume * 0.9, ac.currentTime, 0.1)
+  if (musicGain && ac) musicGain.gain.setTargetAtTime(volume * MUSIC_LEVEL * TRACKS[mood].gain, ac.currentTime, 0.1)
   if (on && enabled && ac) startMusic()
   else if (!on || !enabled) stopMusic()
+}
+
+/** zmienia utwór (ekran startowy / gra / głosowanie); stary wycisza się, nowy wchodzi od początku */
+export function setMusicMood(m: MusicMood) {
+  if (m === mood) return
+  mood = m
+  if (musicTimer !== undefined) {
+    stopMusic()
+    startMusic()
+  }
 }
 
 export function setSfxVolume(volume: number) {

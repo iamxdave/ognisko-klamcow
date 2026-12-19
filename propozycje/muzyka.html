@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Propozycje muzyki · Ognisko Kłamców</title>
+    <script type="module">
+      import '@fontsource/jersey-10/400.css'
+      import '@fontsource/vt323/400.css'
+      import '/src/styles.css'
+    </script>
+    <style>
+      .wrap { padding: 18px 22px 48px; max-width: 1280px; margin: 0 auto; }
+      .wrap > h1 { font-family: 'Jersey 10', monospace; font-weight: 400; color: var(--lamp); margin: 0 0 4px; font-size: 38px; }
+      .wrap > p { color: var(--dim); margin: 0 0 10px; max-width: 920px; font-size: 19px; }
+      .bar { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; margin: 14px 0 24px; }
+      .bar label { display: flex; gap: 10px; align-items: center; color: var(--bone); font-size: 19px; }
+      .bar input[type='range'] { width: 180px; accent-color: var(--lamp); }
+      .bar input[type='checkbox'] { accent-color: var(--lamp); width: 18px; height: 18px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 24px; align-items: stretch; }
+      .card { display: flex; flex-direction: column; gap: 8px; padding: 18px 18px 20px; }
+      .card .h2 { margin: 0; }
+      .card .kind { font-size: 16px; color: var(--brass); letter-spacing: 0.5px; text-transform: uppercase; }
+      .card p { margin: 0; color: var(--bone); font-size: 18px; line-height: 1.25; }
+      .card p.when { color: var(--dim); font-size: 17px; }
+      .card .btn { margin-top: auto; align-self: flex-start; }
+      .card.playing { outline: 3px solid var(--lamp); outline-offset: 3px; }
+      .eq { display: inline-flex; gap: 3px; align-items: flex-end; height: 14px; margin-left: 8px; vertical-align: middle; }
+      .eq i { width: 3px; background: var(--lamp); animation: eq 0.9s infinite ease-in-out; }
+      .eq i:nth-child(2) { animation-delay: 0.2s; } .eq i:nth-child(3) { animation-delay: 0.45s; }
+      @keyframes eq { 0%, 100% { height: 3px; } 50% { height: 14px; } }
+      .notes { margin-top: 30px; padding: 18px 20px; }
+      .notes ul { margin: 6px 0 0; padding-left: 20px; color: var(--bone); font-size: 18px; }
+      .notes li { margin: 4px 0; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Muzyka przy ognisku · propozycje</h1>
+      <p>
+        Wszystkie utwory są generowane na żywo w przeglądarce, tak jak obecna melodia: bez plików, bez pogłosu i chórów
+        (te poprzednio trzeszczały i były za mocne), ciche, żeby nie zagłuszały gry. Pierwsza karta to obecna muzyka, do porównania.
+        Włącz „trzask ogniska”, żeby usłyszeć, jak brzmią razem z tłem gry.
+      </p>
+      <div class="bar">
+        <label>Głośność <input id="vol" type="range" min="0" max="1" step="0.01" value="0.5" /></label>
+        <label><input id="fire" type="checkbox" /> Trzask ogniska w tle</label>
+        <button class="btn ghost small" id="stopAll">■ Zatrzymaj</button>
+      </div>
+      <div class="grid" id="grid"></div>
+
+      <div class="plate notes">
+        <h2 class="h2">Do rozważenia</h2>
+        <ul>
+          <li><b>Muzyka zależna od fazy:</b> spokojny utwór w lobby i przy podpowiedziach, a „Napięcie” tylko w głosowaniu (płynne przejście przez wyciszenie).</li>
+          <li><b>Lista do wyboru w menu dźwięku:</b> kilka utworów i opcja „losowo”, każdy gracz wybiera u siebie.</li>
+          <li>Wybrane utwory przeniosę do <code>src/audio/sfx.ts</code> w tej samej formie co obecna melodia, więc nic nie dojdzie do rozmiaru gry.</li>
+        </ul>
+      </div>
+    </div>
+
+    <script>
+      // ---------------- silnik ----------------
+      let ac = null, master = null, trackGain = null, timer = null, nextAt = 0, step = 0, current = null
+      let noiseBuf = null, fireNodes = null, fireTimer = null
+      const hz = (s) => 110 * 2 ** (s / 12)
+
+      function ctx() {
+        if (!ac) {
+          ac = new (window.AudioContext || window.webkitAudioContext)()
+          const comp = ac.createDynamicsCompressor()
+          comp.threshold.value = -16
+          comp.ratio.value = 4
+          comp.connect(ac.destination)
+          master = ac.createGain()
+          master.gain.value = vol.value * 0.9
+          master.connect(comp)
+          noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate)
+          const d = noiseBuf.getChannelData(0)
+          for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+        }
+        if (ac.state === 'suspended') ac.resume()
+        return ac
+      }
+
+      // gain zaczyna od 0: inaczej pierwsza próbka nuty (start ułamek próbki przed automatyką) leci z głośnością 1 i klika
+      function env(g, at, v, att, dur) {
+        g.gain.value = 0
+        g.gain.setValueAtTime(0.0001, at)
+        g.gain.linearRampToValueAtTime(v, at + att)
+        g.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+      }
+
+      /** miękki ton (jak w obecnej melodii) */
+      function soft(s, at, dur, type, v, att = Math.min(0.4, dur / 3)) {
+        const o = ac.createOscillator(), g = ac.createGain()
+        o.type = type
+        o.frequency.value = hz(s)
+        env(g, at, v, att, dur)
+        o.connect(g).connect(trackGain)
+        o.start(at)
+        o.stop(at + dur + 0.05)
+      }
+
+      // szarpana struna (Karplus-Strong), bufory w pamięci podręcznej
+      const ksCache = new Map()
+      function ksBuffer(f, dur, decay) {
+        const key = `${f.toFixed(2)}|${dur}|${decay}`
+        let b = ksCache.get(key)
+        if (b) return b
+        const sr = ac.sampleRate, N = Math.max(2, Math.round(sr / f)), len = Math.floor(sr * dur)
+        b = ac.createBuffer(1, len, sr)
+        const d = b.getChannelData(0), ring = new Float32Array(N)
+        let prev = 0
+        for (let i = 0; i < N; i++) { prev = prev * 0.5 + (Math.random() * 2 - 1) * 0.5; ring[i] = prev }
+        for (let i = 0; i < len; i++) {
+          const j = i % N
+          d[i] = ring[j]
+          ring[j] = decay * 0.5 * (ring[j] + ring[(j + 1) % N])
+        }
+        b.rate = (f * (N + 0.5)) / sr
+        ksCache.set(key, b)
+        return b
+      }
+      function pluck(s, at, v, { dur = 1.6, decay = 0.996, cutoff = 2600 } = {}) {
+        const f = hz(s), b = ksBuffer(f, dur, decay)
+        const src = ac.createBufferSource(), lp = ac.createBiquadFilter(), g = ac.createGain()
+        src.buffer = b
+        src.playbackRate.value = b.rate
+        lp.type = 'lowpass'
+        lp.frequency.value = cutoff
+        g.gain.value = 0
+        g.gain.setValueAtTime(0.0001, at)
+        g.gain.linearRampToValueAtTime(v, at + 0.004)
+        g.gain.setValueAtTime(v, at + dur * 0.6)
+        g.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+        src.connect(lp).connect(g).connect(trackGain)
+        src.start(at)
+        src.stop(at + dur + 0.05)
+      }
+
+      function bell(s, at, v, dur = 3) {
+        for (const [mul, k, d] of [[1, 1, dur], [2.76, 0.28, dur * 0.4], [5.4, 0.08, dur * 0.15]]) {
+          const o = ac.createOscillator(), g = ac.createGain()
+          o.type = 'sine'
+          o.frequency.value = hz(s) * mul
+          env(g, at, v * k, 0.008, d)
+          o.connect(g).connect(trackGain)
+          o.start(at)
+          o.stop(at + d + 0.05)
+        }
+      }
+
+      function kalimba(s, at, v) {
+        for (const [mul, k, d] of [[1, 1, 1.5], [4.95, 0.18, 0.22]]) {
+          const o = ac.createOscillator(), g = ac.createGain()
+          o.type = 'sine'
+          o.frequency.value = hz(s) * mul
+          env(g, at, v * k, 0.006, d)
+          o.connect(g).connect(trackGain)
+          o.start(at)
+          o.stop(at + d + 0.05)
+        }
+      }
+
+      function flute(s, at, dur, v) {
+        const f = hz(s), o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), g2 = ac.createGain()
+        const lfo = ac.createOscillator(), depth = ac.createGain()
+        g.gain.value = 0
+        o.type = 'sine'; o.frequency.value = f
+        o2.type = 'sine'; o2.frequency.value = f * 2; g2.gain.value = 0.12
+        lfo.frequency.value = 4.8
+        depth.gain.setValueAtTime(0, at)
+        depth.gain.linearRampToValueAtTime(f * 0.005, at + Math.min(0.6, dur * 0.5))
+        lfo.connect(depth); depth.connect(o.frequency); depth.connect(o2.frequency)
+        const end = at + dur
+        g.gain.setValueAtTime(0.0001, at)
+        g.gain.linearRampToValueAtTime(v, at + 0.14)
+        g.gain.setValueAtTime(v, Math.max(at + 0.15, end - 0.3))
+        g.gain.exponentialRampToValueAtTime(0.0001, end + 0.15)
+        o.connect(g); o2.connect(g2).connect(g); g.connect(trackGain)
+        for (const n of [o, o2, lfo]) { n.start(at); n.stop(end + 0.2) }
+      }
+
+      function thump(at, v) {
+        const o = ac.createOscillator(), g = ac.createGain()
+        o.type = 'sine'
+        o.frequency.setValueAtTime(78, at)
+        o.frequency.exponentialRampToValueAtTime(42, at + 0.16)
+        env(g, at, v, 0.006, 0.28)
+        o.connect(g).connect(trackGain)
+        o.start(at)
+        o.stop(at + 0.32)
+      }
+
+      function tick(at, v) {
+        const src = ac.createBufferSource(), hp = ac.createBiquadFilter(), g = ac.createGain()
+        src.buffer = noiseBuf
+        hp.type = 'highpass'; hp.frequency.value = 6500
+        env(g, at, v, 0.002, 0.04)
+        src.connect(hp).connect(g).connect(trackGain)
+        src.start(at, Math.random()); src.stop(at + 0.06)
+      }
+
+      // prosty generator pseudolosowy, żeby „losowe” utwory brzmiały tak samo przy każdym odsłuchu
+      function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296) }
+
+      // ---------------- utwory ----------------
+      const DM = { b: -7, v: [5, 12, 17, 20] }, G = { b: -2, v: [10, 14, 17, 22] }, C = { b: -9, v: [3, 10, 15, 19] }
+      const TRACKS = [
+        {
+          id: 'obecna', name: 'Obecna melodia', tag: 'teraz w grze',
+          mood: 'A-moll, długie akordy, delikatne arpeggio i rzadka melodia. Spokojna, trochę senna.',
+          when: 'Do porównania z resztą.',
+          beat: 0.75,
+          play(i, at, beat) {
+            const CH = [[0, 3, 7], [-4, 0, 3], [3, 7, 10], [-5, -1, 2]]
+            const MEL = [12, 15, 19, 17, 15, 12, 10, 12, 8, 12, 15, 12, 10, 7, 10, 14]
+            const bar = Math.floor(i / 8) % 4, ch = CH[bar]
+            if (i % 8 === 0) {
+              for (const n of ch) soft(n, at, beat * 8.2, 'sine', 0.05)
+              soft(ch[0] - 12, at, beat * 8, 'triangle', 0.07)
+            }
+            soft(ch[i % 3] + 12, at, beat * 1.8, 'triangle', 0.035)
+            if (i % 2 === 0 && Math.random() < 0.7) soft(MEL[(i / 2 + bar * 2) % 16] + 12, at + 0.02, beat * 2.5, 'sine', 0.03)
+          },
+        },
+        {
+          id: 'gitara', name: 'Gitara przy ognisku', tag: 'szarpana gitara · d-dorycka',
+          mood: 'Ktoś przy ognisku cicho przebiera struny w rytmie na sześć. Ciepło, ale z nutą tajemnicy (dorycki akord G).',
+          when: 'Najbardziej „ogniskowa”. Pasuje do lobby i podpowiedzi.',
+          beat: 0.3,
+          gain: 1.3,
+          play(i, at) {
+            const PROG = [DM, G, DM, C], bar = Math.floor(i / 6) % 4, k = i % 6, ch = PROG[bar]
+            if (k === 0) {
+              pluck(ch.b, at, 0.12, { dur: 2.6, decay: 0.997, cutoff: 1600 })
+              pluck(ch.v[0], at + 0.012, 0.05)
+            } else pluck(ch.v[[0, 1, 2, 3, 2, 1][k]], at, 0.05, { dur: 1.6, cutoff: 2400 })
+            const cyc = Math.floor(i / 24) % 4, j = i % 24
+            const MEL = cyc === 1 ? { 0: 24, 3: 22, 6: 26, 9: 24, 12: 20, 15: 22, 18: 19, 21: 17 }
+              : cyc === 2 ? { 0: 24, 4: 27, 6: 26, 12: 24, 16: 22, 18: 20, 22: 19 } : {}
+            if (MEL[j] !== undefined) pluck(MEL[j], at + 0.02, 0.085, { dur: 2.2, decay: 0.997, cutoff: 3400 })
+          },
+        },
+        {
+          id: 'pozytywka', name: 'Pozytywka w ciemności', tag: 'kalimba · e-moll pentatonika',
+          mood: 'Krótka melodia na kalimbie nad cichym basem, z przerwami na oddech. Trochę baśniowa, trochę niepokojąca.',
+          when: 'Ekran startowy i lobby. Lekka, nie męczy przy długim słuchaniu.',
+          beat: 0.42,
+          r: rng(7),
+          play(i, at, beat) {
+            const PH = [19, null, 22, 24, 26, null, 24, 22, 19, null, 17, null, 14, null, null, null,
+              19, null, 22, 26, 29, null, 26, 24, 22, null, 24, 22, 19, null, null, null]
+            if (i % 8 === 0) {
+              const b = [-5, -9, -7, -5][Math.floor(i / 8) % 4]
+              soft(b, at, beat * 8.5, 'sine', 0.06, 1.0)
+              soft(b + 7, at, beat * 8.5, 'sine', 0.025, 1.4)
+            }
+            const n = PH[i % 32], odd = Math.floor(i / 32) % 2 === 1
+            if (n !== null && (!odd || this.r() > 0.2)) kalimba(n, at, 0.085)
+          },
+        },
+        {
+          id: 'skradanie', name: 'Skradanie', tag: 'pizzicato basu · a-moll',
+          mood: 'Krótkie szarpnięcia basu, chromatyczne zejście i ciche „cykanie”. Ktoś tu kłamie i stara się nie dać po sobie poznać.',
+          when: 'Najbardziej „detektywistyczna”. Podpowiedzi i głosowanie.',
+          beat: 0.34,
+          gain: 1.45,
+          play(i, at) {
+            const BARS = [[0, null, 7, null, 3, null, 7, 6], [5, null, 8, null, 5, null, 4, null],
+              [0, null, 7, null, 3, null, 7, 10], [8, 7, 6, 5, 4, null, null, null]]
+            const bar = Math.floor(i / 8) % 4, k = i % 8, n = BARS[bar][k]
+            if (n !== null) pluck(n - 12, at, 0.15, { dur: 0.8, decay: 0.985, cutoff: 1100 })
+            if (k % 2 === 1) tick(at, 0.012)
+            if (bar === 1 && k === 3) pluck(24, at, 0.04, { dur: 0.9, decay: 0.99, cutoff: 3000 })
+            if (bar === 3 && k === 5) pluck(27, at, 0.04, { dur: 0.9, decay: 0.99, cutoff: 3000 })
+            if (bar === 3 && k === 6) pluck(24, at, 0.035, { dur: 1.2, decay: 0.99, cutoff: 3000 })
+          },
+        },
+        {
+          id: 'flet', name: 'Flet nad polaną', tag: 'flet i bordun · a-moll pentatonika',
+          mood: 'Niski, stały bordun (kwinta) i powolny flet z lekkim vibrato. Mgła, księżyc, cisza lasu.',
+          when: 'Najbardziej nastrojowa i najmniej rytmiczna. Dobra pod rozmowę przy ognisku.',
+          beat: 0.55,
+          play(i, at, beat) {
+            if (i % 16 === 0) {
+              soft(-12, at, beat * 17, 'sine', 0.06, 2.0)
+              soft(-5, at, beat * 17, 'sine', 0.032, 2.5)
+            }
+            const PH = [[24, 2], [27, 1], [29, 1], [31, 3], [null, 1], [29, 1], [27, 1], [24, 2], [22, 2], [null, 2],
+              [24, 1], [27, 1], [29, 2], [34, 2], [31, 2], [29, 1], [27, 1], [24, 4], [null, 2]]
+            if (!this.map) {
+              this.map = {}
+              let t = 0
+              for (const [n, d] of PH) { if (n !== null) this.map[t] = [n, d]; t += d }
+            }
+            const cyc = Math.floor(i / 32) % 3, e = this.map[i % 32]
+            if (e && cyc !== 2) flute(e[0], at, e[1] * beat * 0.95, 0.045)
+          },
+        },
+        {
+          id: 'walc', name: 'Walc przy ognisku', tag: 'gitara w trzech · a-moll',
+          mood: 'Kołyszący walc: bas, dwa lekkie akordy i prosta melodia. Najcieplejsza i najlżejsza z propozycji.',
+          when: 'Jeśli całość ma być mniej ponura. Lobby i ekran wyników.',
+          beat: 0.4,
+          gain: 1.4,
+          play(i, at, beat) {
+            const CH = [{ b: -12, v: [7, 12, 15] }, { b: -16, v: [8, 12, 15] }, { b: -9, v: [7, 10, 15] }, { b: -14, v: [10, 14, 17] }]
+            const MEL = [[24, null, 26, 27, null, null], [24, null, 22, 20, null, null], [19, null, 22, 27, null, 26], [26, null, null, 22, null, null]]
+            const c = Math.floor(i / 6) % 4, k = i % 6, ch = CH[c]
+            if (k % 3 === 0) pluck(ch.b, at, 0.12, { dur: 1.8, decay: 0.996, cutoff: 1400 })
+            else for (const n of ch.v) soft(n, at, beat * 0.9, 'triangle', 0.02, 0.02)
+            const m = MEL[c][k], cyc = Math.floor(i / 24) % 2
+            if (m !== null && cyc === 1) pluck(m, at + 0.015, 0.08, { dur: 2, decay: 0.997, cutoff: 3200 })
+          },
+        },
+        {
+          id: 'dzwonki', name: 'Nocne dzwonki', tag: 'dzwonki i plama dźwięku · d-moll',
+          mood: 'Rzadkie, szklane dzwonki nad bardzo cichą plamą akordów. Prawie bez rytmu, jak świetliki nad polaną.',
+          when: 'Tło, które najmniej przeszkadza. Dobre na długie partie.',
+          beat: 0.5,
+          gain: 1.5,
+          r: rng(42),
+          play(i, at, beat) {
+            if (i % 16 === 0) {
+              const ch = [[5, 8, 12], [1, 5, 8], [8, 12, 15], [3, 7, 10]][Math.floor(i / 16) % 4]
+              for (const n of ch) soft(n, at, beat * 17, 'sine', 0.026, 2.5)
+            }
+            if (this.r() < 0.32) bell([17, 20, 22, 24, 27, 29][Math.floor(this.r() * 6)], at, 0.04, 3)
+          },
+        },
+        {
+          id: 'napiecie', name: 'Napięcie', tag: 'puls serca i ostinato · do głosowania',
+          mood: 'Ciche bicie serca, nerwowe ostinato i co dwa takty zejście o pół tonu. Wciąż cicho, ale wyraźnie „teraz się rozstrzyga”.',
+          when: 'Tylko w fazie głosowania, jako zmiana po spokojnej muzyce.',
+          beat: 0.4,
+          gain: 1.2,
+          play(i, at, beat) {
+            const k = i % 8, t = [0, 0, -1, -1][Math.floor(i / 8) % 4]
+            if (k === 0) thump(at, 0.28)
+            if (k === 1) thump(at, 0.16)
+            if (i % 16 === 0) soft(-12 + t, at, beat * 16.5, 'triangle', 0.045, 1.2)
+            else if (i % 16 === 8) soft(-12 + t, at, beat * 8.5, 'triangle', 0.045, 0.3)
+            pluck([12, 15, 19, 20, 12, 15, 19, 15][k] + t, at, k % 4 === 0 ? 0.05 : 0.035, { dur: 0.5, decay: 0.985, cutoff: 2000 })
+          },
+        },
+      ]
+
+      // ---------------- odtwarzanie ----------------
+      function schedule() {
+        const tr = current
+        while (nextAt < ac.currentTime + 1.2) {
+          tr.play(step, nextAt, tr.beat)
+          nextAt += tr.beat
+          step++
+        }
+      }
+
+      function stop() {
+        if (timer) clearInterval(timer)
+        timer = null
+        if (trackGain) {
+          const g = trackGain
+          g.gain.setTargetAtTime(0, ac.currentTime, 0.25)
+          setTimeout(() => g.disconnect(), 2500)
+        }
+        trackGain = null
+        current = null
+        render()
+      }
+
+      function play(tr) {
+        ctx()
+        stop()
+        current = tr
+        if (tr.r) tr.r = rng(tr.id.length * 97 + 7)
+        trackGain = ac.createGain()
+        trackGain.gain.value = tr.gain ?? 1
+        trackGain.connect(master)
+        step = 0
+        nextAt = ac.currentTime + 0.12
+        schedule()
+        timer = setInterval(schedule, 200)
+        render()
+      }
+
+      // trzask ogniska: szum brązowy + losowe trzaski
+      function fireOn() {
+        ctx()
+        const src = ac.createBufferSource(), lp = ac.createBiquadFilter(), g = ac.createGain()
+        src.buffer = noiseBuf; src.loop = true
+        lp.type = 'lowpass'; lp.frequency.value = 320
+        g.gain.value = 0.09
+        src.connect(lp).connect(g).connect(master)
+        src.start()
+        fireNodes = { src, g }
+        const crackle = () => {
+          const at = ac.currentTime + 0.02
+          const s = ac.createBufferSource(), bp = ac.createBiquadFilter(), cg = ac.createGain()
+          s.buffer = noiseBuf
+          bp.type = 'bandpass'; bp.frequency.value = 1800 + Math.random() * 3500; bp.Q.value = 1.5
+          env(cg, at, 0.05 + Math.random() * 0.1, 0.002, 0.015 + Math.random() * 0.04)
+          s.connect(bp).connect(cg).connect(master)
+          s.start(at, Math.random() * 1.5); s.stop(at + 0.08)
+          fireTimer = setTimeout(crackle, 60 + Math.random() * (Math.random() < 0.2 ? 900 : 260))
+        }
+        crackle()
+      }
+      function fireOff() {
+        clearTimeout(fireTimer)
+        if (fireNodes) { fireNodes.g.gain.setTargetAtTime(0, ac.currentTime, 0.2); const s = fireNodes.src; setTimeout(() => s.stop(), 1000) }
+        fireNodes = null
+      }
+
+      // ---------------- interfejs ----------------
+      const grid = document.getElementById('grid')
+      function render() {
+        grid.innerHTML = ''
+        for (const tr of TRACKS) {
+          const on = current === tr
+          const el = document.createElement('div')
+          el.className = `plate card${tr.id === 'obecna' ? ' plate-lamp' : ''}${on ? ' playing' : ''}`
+          el.innerHTML = `
+            <div class="kind">${tr.tag}</div>
+            <h2 class="h2">${tr.name}${on ? '<span class="eq"><i></i><i></i><i></i></span>' : ''}</h2>
+            <p>${tr.mood}</p>
+            <p class="when">${tr.when}</p>
+            <button class="btn ${on ? 'danger' : ''}">${on ? '■ Stop' : '▶ Posłuchaj'}</button>`
+          el.querySelector('button').onclick = () => (on ? stop() : play(tr))
+          grid.appendChild(el)
+        }
+      }
+      const vol = document.getElementById('vol')
+      vol.oninput = () => master && master.gain.setTargetAtTime(vol.value * 0.9, ac.currentTime, 0.05)
+      document.getElementById('fire').onchange = (e) => (e.target.checked ? fireOn() : fireOff())
+      document.getElementById('stopAll').onclick = () => stop()
+      render()
+    </script>
+  </body>
+</html>

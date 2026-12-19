@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Action } from '../game/types'
 import { Stage, useUiScale, useWide } from '../scene/Stage'
 import type { SceneMode } from '../scene/renderer'
-import { sfx } from '../audio/sfx'
+import { setMusicMood, sfx } from '../audio/sfx'
 import { Lobby } from './Lobby'
 import { OnlineReveal, RecallModal, RevealModal } from './Reveal'
 import { CluePanel, GuessModal } from './Clues'
@@ -163,6 +163,7 @@ export function Game({
     setRecallOpen(false)
     setAccuseId(null)
     setVoterId(null)
+    setMusicMood(s.phase === 'voting' ? 'voting' : 'game')
   }, [s.phase])
 
   const prevTurn = useRef('')

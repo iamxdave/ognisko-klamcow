@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Stage, useUiScale, useWide } from '../scene/Stage'
 import { CODE_LENGTH, cleanName, normalizeCode, randomRoomCode } from '../net/protocol'
 import { SERVER_URL } from '../net/useRoom'
 import { Plate } from './ui'
 import { SIDE_RESERVE, Topbar, type UiPrefs } from './Game'
 import { L } from '../i18n'
+import { setMusicMood } from '../audio/sfx'
 
 const NAME_KEY = 'ognisko-klamcow:name'
 const DECOR = ['a', 'b', 'c', 'd', 'e', 'f'].map((id, i) => ({ id, name: '', color: [0, 4, 7, 1, 8, 11][i] }))
@@ -25,6 +26,8 @@ export function Home({
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '')
   const [code, setCode] = useState(initialCode)
   const [err, setErr] = useState('')
+  // ekran startowy ma własną muzykę („Pozytywka w ciemności”); gra sama przełącza ją po fazie (Game.tsx)
+  useEffect(() => setMusicMood('home'), [])
   const available = !!SERVER_URL
   const wide = useWide()
   const uiScale = useUiScale()
