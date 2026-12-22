@@ -4,9 +4,12 @@ import { MAX_PLAYERS, MIN_PLAYERS } from '../game/engine'
 import type { HintMode, Player, Settings, VoteMode } from '../game/types'
 import { ALL_CATEGORY_IDS, CUSTOM_ID, MAX_CUSTOM_WORDS, categoriesFor, customCategoryName, parseCustomWords, wordCount } from '../game/words'
 import { L, getLang, type Lang } from '../i18n'
-import { COLORS } from '../scene/sprites'
+import { freeColor } from '../game/look'
+import { saveSkin } from '../game/storage'
 import { sfx } from '../audio/sfx'
 import { Avatar, Plate, Seg } from './ui'
+import { LookEditor } from './LookEditor'
+import { Icon, T } from './Pixel'
 import { isHost, isOnline, nameOf, type Ctrl } from './ctrl'
 
 const SAMPLE_NAMES_PL = ['Wilk', 'Sowa', 'Borsuk', 'Ryś', 'Kruk', 'Jeleń', 'Lisica', 'Dzik', 'Puchacz', 'Kuna', 'Żbik', 'Łoś']
@@ -80,6 +83,8 @@ function NameEdit({ p, c }: { p: Player; c: Ctrl }) {
 export function Lobby({ c, onStart }: { c: Ctrl; onStart: () => void }) {
   const { s, act, net } = c
   const [name, setName] = useState('')
+  const [lookId, setLookId] = useState<string | null>(null)
+  const looked = s.players.find((p) => p.id === lookId)
   const host = isHost(c)
   const full = s.players.length >= MAX_PLAYERS
   const canStart = s.players.length >= MIN_PLAYERS
@@ -92,23 +97,20 @@ export function Lobby({ c, onStart }: { c: Ctrl; onStart: () => void }) {
       sfx.error()
       return
     }
-    const used = new Set(s.players.map((p) => p.color))
-    act({ type: 'addPlayer', id: crypto.randomUUID(), name: n, color: Math.max(0, COLORS.findIndex((_, i) => !used.has(i))) })
+    act({ type: 'addPlayer', id: crypto.randomUUID(), name: n, color: freeColor(s.players) })
     sfx.click()
     setName('')
   }
 
   const addSamples = () => {
     const taken = new Set(s.players.map((p) => p.name))
-    const used = new Set(s.players.map((p) => p.color))
-    let count = s.players.length
+    const all = s.players.map((p) => ({ color: p.color }))
     for (const n of getLang() === 'en' ? SAMPLE_NAMES_EN : SAMPLE_NAMES_PL) {
-      if (count >= MIN_PLAYERS + 2 || count >= MAX_PLAYERS) break
+      if (all.length >= MIN_PLAYERS + 2 || all.length >= MAX_PLAYERS) break
       if (taken.has(n)) continue
-      const color = COLORS.findIndex((_, i) => !used.has(i))
-      used.add(color)
+      const color = freeColor(all)
+      all.push({ color })
       act({ type: 'addPlayer', id: crypto.randomUUID(), name: n, color })
-      count++
     }
   }
 
@@ -125,6 +127,18 @@ export function Lobby({ c, onStart }: { c: Ctrl; onStart: () => void }) {
 
   return (
     <>
+      {looked && (
+        <LookEditor
+          player={looked}
+          players={s.players}
+          onChange={(skin) => {
+            act({ type: 'look', id: looked.id, skin })
+            // online każdy ustawia tylko siebie, więc ta przeglądarka zapamięta wygląd na następny pokój
+            if (net) saveSkin(skin)
+          }}
+          onClose={() => setLookId(null)}
+        />
+      )}
       <div className="side-stack side-scroll">
         {net && <Invite code={net.code} />}
 
@@ -154,17 +168,26 @@ export function Lobby({ c, onStart }: { c: Ctrl; onStart: () => void }) {
               return (
                 <li key={p.id} className={isOnline(c, p.id) ? '' : 'offline'}>
                   {net && <span className={`dot${isOnline(c, p.id) ? ' on' : ''}`} title={isOnline(c, p.id) ? 'online' : 'offline'} />}
-                  <Avatar color={p.color} size={20} />
-                  {mine ? <NameEdit p={p} c={c} /> : <span className="pname">{p.name}</span>}
-                  {net && p.id === net.hostId && <span className="tagmini lamp-bg">{L('gospodarz', 'host')}</span>}
-                  {net && p.id === net.me && <span className="tagmini">{L('Ty', 'You')}</span>}
+                  <button className="ava-btn" disabled={!mine} onClick={() => setLookId(p.id)} aria-label={L(`Zmień wygląd: ${p.name}`, `Change look: ${p.name}`)}>
+                    <Avatar skin={p} size={24} />
+                    <Icon n="brush" s={2} />
+                  </button>
+                  <div className="pwho">
+                    {mine ? <NameEdit p={p} c={c} /> : <span className="pname">{p.name}</span>}
+                    {net && (p.id === net.hostId || p.id === net.me) && (
+                      <div className="ptags">
+                        {p.id === net.hostId && <span className="tagmini lamp-bg">{L('gospodarz', 'host')}</span>}
+                        {p.id === net.me && <span className="tagmini">{L('Ty', 'You')}</span>}
+                      </div>
+                    )}
+                  </div>
                   <span className="score" title={L('Punkty', 'Points')}>
                     {p.score} {L('pkt', 'pts')}
                   </span>
                   {host && (
                     <>
                       <button className="icon" disabled={i === 0} onClick={() => act({ type: 'movePlayer', id: p.id, dir: -1 })} aria-label={L('W górę', 'Up')}>
-                        ▲
+                        <T>▲</T>
                       </button>
                       <button
                         className="icon"
@@ -172,11 +195,11 @@ export function Lobby({ c, onStart }: { c: Ctrl; onStart: () => void }) {
                         onClick={() => act({ type: 'movePlayer', id: p.id, dir: 1 })}
                         aria-label={L('W dół', 'Down')}
                       >
-                        ▼
+                        <T>▼</T>
                       </button>
                       {(!net || p.id !== net.me) && (
                         <button className="icon danger" onClick={() => act({ type: 'removePlayer', id: p.id })} aria-label={L('Usuń', 'Remove')}>
-                          ✕
+                          <T>✕</T>
                         </button>
                       )}
                     </>
@@ -310,7 +333,7 @@ export function Lobby({ c, onStart }: { c: Ctrl; onStart: () => void }) {
       <div className="side-foot">
         {host ? (
           <button className="btn big" disabled={!canStart} onClick={onStart}>
-            {canStart ? L('Rozpal ognisko ▶', 'Light the fire ▶') : L(`Potrzeba min. ${MIN_PLAYERS} graczy`, `At least ${MIN_PLAYERS} players needed`)}
+            {canStart ? <T>{L('Rozpal ognisko ▶', 'Light the fire ▶')}</T> : L(`Potrzeba min. ${MIN_PLAYERS} graczy`, `At least ${MIN_PLAYERS} players needed`)}
           </button>
         ) : (
           <Plate>

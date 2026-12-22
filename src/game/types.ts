@@ -1,4 +1,5 @@
 import type { Lang } from '../i18n'
+import type { Look, Skin } from './look'
 
 export type Phase = 'lobby' | 'reveal' | 'clues' | 'voting' | 'lastChance' | 'ending' | 'results'
 export type HintMode = 'none' | 'category' | 'word'
@@ -8,6 +9,8 @@ export interface Player {
   id: string
   name: string
   color: number
+  /** własny wygląd z lobby; brak = domyślny dla koloru */
+  look?: Look
   score: number
 }
 
@@ -79,9 +82,10 @@ export interface GameState {
 }
 
 export type Action =
-  | { type: 'addPlayer'; id: string; name: string; color: number }
+  | { type: 'addPlayer'; id: string; name: string; color: number; look?: Look }
   | { type: 'removePlayer'; id: string }
   | { type: 'renamePlayer'; id: string; name: string }
+  | { type: 'look'; id: string; skin: Skin }
   | { type: 'movePlayer'; id: string; dir: -1 | 1 }
   | { type: 'settings'; patch: Partial<Settings> }
   | { type: 'start'; card: WordCard; impostorId: string; order: string[] }

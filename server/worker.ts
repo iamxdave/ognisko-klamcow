@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { MAX_PLAYERS, createStartAction, initialState, reducer } from '../src/game/engine'
+import { freeColor, parseSkin } from '../src/game/look'
 import { clueRevealsWord } from '../src/game/text'
 import type { Action, GameState } from '../src/game/types'
 import { CODE_LENGTH, cleanName, type ClientMsg, type ServerMsg } from '../src/net/protocol'
@@ -174,12 +175,12 @@ export class Room extends DurableObject<Env> {
         while (taken.has(`${name} ${n}`.toLowerCase())) n++
         name = `${name.slice(0, 13)} ${n}`
       }
-      const used = new Set(s.players.map((p) => p.color))
-      let color = 0
-      while (used.has(color)) color++
+      // wygląd z poprzedniego pokoju; gdy kolor jest zajęty, dostaje pierwszy wolny
+      const skin = parseSkin(msg.skin)
+      const color = freeColor(s.players, skin?.color)
       playerId = crypto.randomUUID()
       this.data.members[clientId] = playerId
-      s = reducer(s, { type: 'addPlayer', id: playerId, name, color })
+      s = reducer(s, { type: 'addPlayer', id: playerId, name, color, look: skin?.look })
       this.data.state = s
     }
     ws.serializeAttachment({ clientId, playerId } satisfies Attachment)
@@ -213,6 +214,13 @@ export class Room extends DurableObject<Env> {
         const name = cleanName(a.name)
         if (!name || s.players.some((p) => p.id !== pid && p.name.toLowerCase() === name.toLowerCase())) return 'To imię jest zajęte.'
         return { type: 'renamePlayer', id: pid, name }
+      }
+      case 'look': {
+        if (a.id !== pid) return 'Możesz zmienić tylko swój wygląd.'
+        const skin = parseSkin(a.skin)
+        if (!skin) return 'Nieprawidłowy wygląd postaci.'
+        if (s.players.some((p) => p.id !== pid && p.color === skin.color)) return 'Ten kolor jest już zajęty.'
+        return { type: 'look', id: pid, skin }
       }
       case 'revealReady':
         return { type: 'revealReady', playerId: host ? String(a.playerId) : pid }

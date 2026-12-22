@@ -1,3 +1,4 @@
+import { T } from './Pixel'
 import { useState } from 'react'
 import type { Player } from '../game/types'
 import { sfx } from '../audio/sfx'
@@ -11,7 +12,7 @@ function VoteGrid({ players, onPick, selected }: { players: Player[]; onPick: (i
     <div className="pick-grid">
       {players.map((p) => (
         <button key={p.id} className={`pick-card${p.id === selected ? ' on' : ''}`} aria-pressed={p.id === selected} onClick={() => onPick(p.id)}>
-          <Avatar color={p.color} size={28} />
+          <Avatar skin={p} size={28} />
           <span>{p.name}</span>
         </button>
       ))}
@@ -51,7 +52,7 @@ export function VotePanel({
       <ul className="votelist">
         {s.players.map((p) => (
           <li key={p.id} className={`${s.votes[p.id] ? 'ok' : ''}${isOnline(c, p.id) ? '' : ' offline'}`}>
-            <Avatar color={p.color} size={16} /> {p.name} <span>{s.votes[p.id] ? L('✓ zagłosował(a)', '✓ voted') : '…'}</span>
+            <Avatar skin={p} size={16} /> {p.name} <span>{s.votes[p.id] ? <T>{L('głos oddany ✓', 'voted ✓')}</T> : L('czeka', 'waiting')}</span>
           </li>
         ))}
       </ul>
@@ -81,7 +82,7 @@ export function VotePanel({
                 {secretList}
                 {nextVoter && (
                   <button className="btn big wide" onClick={() => setVoter(nextVoter)}>
-                    {L('Głosuje', 'Voting')}: {nextVoter.name} ▶
+                    {L('Głosuje', 'Voting')}: {nextVoter.name} <T>▶</T>
                   </button>
                 )}
               </>
@@ -137,7 +138,7 @@ export function VotePanel({
         <ChatLog s={s} />
         <div className="row wrap log-actions">
           <button className="btn danger" onClick={onGuess}>
-            {L('🗡 Zgaduję hasło', '🗡 I’ll guess the word')}
+            <T>{L('🗡 Zgaduję hasło', '🗡 I’ll guess the word')}</T>
           </button>
         </div>
       </Plate>
@@ -145,7 +146,7 @@ export function VotePanel({
       {voter && (
         <Modal onClose={() => setVoter(null)}>
           <div className="reveal">
-            <Avatar color={voter.color} size={64} />
+            <Avatar skin={voter} size={64} />
             <p>{L('Przekaż urządzenie', 'Pass the device to')}</p>
             <div className="reveal-name">{voter.name}</div>
             <button
@@ -170,7 +171,7 @@ export function AccuseModal({ c, targetId, onClose }: { c: Ctrl; targetId: strin
   return (
     <Modal onClose={onClose}>
       <div className="reveal">
-        <Avatar color={p.color} size={64} />
+        <Avatar skin={p} size={64} />
         <h3 className="h2">{L(`Oskarżyć: ${p.name}?`, `Accuse ${p.name}?`)}</h3>
         <p className="small muted">{L('Jeśli to niewinna osoba, impostor wygrywa.', 'If they are innocent, the impostor wins.')}</p>
         <div className="row center">
@@ -202,7 +203,7 @@ export function LastChanceModal({ c }: { c: Ctrl }) {
   return (
     <Modal>
       <div className="reveal">
-        <Avatar color={p.color} size={64} />
+        <Avatar skin={p} size={64} />
         <div className="reveal-name blood">
           {net?.me === p.id ? L('Złapali Cię!', 'You got caught!') : L(`${p.name} to impostor!`, `${p.name} is the impostor!`)}
         </div>

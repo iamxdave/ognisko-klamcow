@@ -1,7 +1,8 @@
 import type { Action, GameState } from '../game/types'
+import type { Skin } from '../game/look'
 
 export type ClientMsg =
-  | { t: 'hello'; clientId: string; name: string }
+  | { t: 'hello'; clientId: string; name: string; skin?: Skin }
   | { t: 'action'; action: Action }
 
 export interface RoomView {

@@ -90,13 +90,18 @@ export function reducer(s: GameState, a: Action): GameState {
   switch (a.type) {
     case 'addPlayer': {
       if ((s.phase !== 'lobby' && s.phase !== 'results') || s.players.length >= MAX_PLAYERS) return s
-      return { ...s, players: [...s.players, { id: a.id, name: a.name, color: a.color, score: 0 }] }
+      return { ...s, players: [...s.players, { id: a.id, name: a.name, color: a.color, ...(a.look && { look: a.look }), score: 0 }] }
     }
     case 'removePlayer':
       if (s.phase !== 'lobby' && s.phase !== 'results') return s
       return { ...s, players: s.players.filter((p) => p.id !== a.id) }
     case 'renamePlayer':
       return { ...s, players: s.players.map((p) => (p.id === a.id ? { ...p, name: a.name } : p)) }
+    case 'look': {
+      if (s.phase !== 'lobby' && s.phase !== 'results') return s
+      if (s.players.some((p) => p.id !== a.id && p.color === a.skin.color)) return s
+      return { ...s, players: s.players.map((p) => (p.id === a.id ? { ...p, color: a.skin.color, look: a.skin.look } : p)) }
+    }
     case 'movePlayer': {
       if (s.phase !== 'lobby') return s
       const i = s.players.findIndex((p) => p.id === a.id)

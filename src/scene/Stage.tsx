@@ -1,12 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ForestRenderer, type SceneMode } from './renderer'
-import { H, W, layout } from './sprites'
+import { COLORS, FIRE, H, W, layout, lookOf, skinOf } from './sprites'
+import type { Look } from '../game/look'
 import { L } from '../i18n'
 
 export interface StagePlayer {
   id: string
   name: string
   color: number
+  look?: Look
 }
 
 interface Props {
@@ -78,11 +80,102 @@ function fitScene(w: number, h: number, reserve: number): Fit {
   // polana zaczyna się tuż za kolumną z tabliczkami (dorysowanego lasu po lewej jest tylko tyle, ile zajmuje
   // kolumna); u góry zostaje przynajmniej pas nieba pod górny pasek
   let k = Math.min(h / (H + 24), (w - reserve) / W)
-  k = Math.max(k, w / (W + 420), h / (H + 320), 0.5)
+  const dpr = window.devicePixelRatio || 1
+  k = Math.max(1, Math.min(Math.round(k * dpr), Math.floor((h * dpr) / H))) / dpr
   return { k, left: Math.max(0, Math.ceil(w / k - W)), top: Math.max(0, Math.ceil(h / k - H)) }
 }
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`
+
+/**
+ * Dymek nad postacią. Szuka miejsca, w którym najmniej zasłania sąsiadów i ich imiona: przesuwa się w bok
+ * (ogonek zostaje przy mówiącym), a gdy nad głową jest za ciasno, staje obok postaci albo pod jej imieniem.
+ */
+function Bubble({
+  idx,
+  players,
+  pos,
+  className = '',
+  children,
+}: {
+  idx: number
+  players: StagePlayer[]
+  pos: { x: number; y: number }[]
+  className?: string
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const me = pos[idx]
+  const above = me.y - 25 - (lookOf(skinOf(players[idx])).hat ? 3 : 0)
+  const [at, setAt] = useState<{ dx: number; y: number; side: '' | 'below' | 'left' | 'right' }>({ dx: 0, y: above, side: '' })
+  useLayoutEffect(() => {
+    const el = ref.current!
+    const place = () => {
+      const box = el.offsetParent as HTMLElement | null
+      if (!box?.clientWidth) return
+      // wszystko w pikselach sceny
+      const u = W / box.clientWidth
+      const half = (el.offsetWidth * u) / 2 + 2
+      const h = el.offsetHeight * u + 1
+      const tags = [...(el.parentElement?.querySelectorAll<HTMLElement>('.tag') ?? [])].map((t) => ({
+        half: (t.offsetWidth * u) / 2,
+        h: t.offsetHeight * u,
+      }))
+      const area = (a: number, b: number, c: number, d: number, l: number, t: number, r: number, m: number) =>
+        Math.max(0, Math.min(b, r) - Math.max(a, l)) * Math.max(0, Math.min(d, m) - Math.max(c, t))
+      const under = me.y + 6 + (tags[idx]?.h ?? 0)
+      const reach = Math.max(0, half - 7)
+      // `y` to dolna krawędź dymku, a dla „below” górna
+      const spots: (typeof at & { cost: number })[] = [
+        { dx: half + 9, y: me.y - 5, side: 'right', cost: 6 },
+        { dx: -half - 9, y: me.y - 5, side: 'left', cost: 6 },
+      ]
+      for (let d = 0; d <= reach; d += 2)
+        for (const dx of d ? [d, -d] : [0]) {
+          spots.push({ dx, y: above, side: '', cost: d * 0.05 })
+          spots.push({ dx, y: under, side: 'below', cost: d * 0.05 + 12 })
+        }
+      let best = spots[0]
+      let bestCost = Infinity
+      for (const spot of spots) {
+        const l = me.x + spot.dx - half
+        const r = me.x + spot.dx + half
+        const t = spot.side === 'below' ? spot.y : spot.y - h
+        const b = t + h
+        let cost = spot.cost + Math.max(0, 2 - l, r - W + 2) * 40 + Math.max(0, b - H + 2) * 60
+        // ognisko zasłaniamy tylko z konieczności
+        cost += 0.5 * area(l, r, t, b, FIRE.x - 10, FIRE.y - 24, FIRE.x + 10, FIRE.y + 4)
+        pos.forEach((p, i) => {
+          if (i === idx) return
+          cost += 3 * area(l, r, t, b, p.x - 10, p.y - 21, p.x + 10, p.y + 2)
+          const tag = tags[i]
+          if (tag) cost += area(l, r, t, b, p.x - tag.half, p.y + 2, p.x + tag.half, p.y + 2 + tag.h)
+        })
+        if (cost < bestCost) {
+          bestCost = cost
+          best = spot
+        }
+      }
+      setAt((old) => (old.dx === best.dx && old.y === best.y && old.side === best.side ? old : best))
+    }
+    place()
+    // dymek, scena i tabliczki zmieniają rozmiar m.in. po doczytaniu czcionki
+    const ro = new ResizeObserver(place)
+    ro.observe(el)
+    if (el.offsetParent) ro.observe(el.offsetParent)
+    el.parentElement?.querySelectorAll('.tag').forEach((t) => ro.observe(t))
+    return () => ro.disconnect()
+  }, [me.x, me.y, above, idx, players.length, children])
+  return (
+    <div
+      ref={ref}
+      className={`bubble ${className} ${at.side}`}
+      style={{ left: pct(me.x + at.dx, W), top: pct(at.y, H), '--tail': `${(-at.dx / W) * 100}cqw` } as CSSProperties}
+    >
+      {children}
+    </div>
+  )
+}
 
 export function Stage({
   players,
@@ -155,7 +248,7 @@ export function Stage({
 
   useEffect(() => {
     rendererRef.current?.setProps({
-      players: players.map((p) => ({ id: p.id, color: p.color })),
+      players: players.map((p) => ({ id: p.id, color: skinOf(p) })),
       turnId,
       impostorId,
       mode,
@@ -168,6 +261,15 @@ export function Stage({
   })
 
   const pos = layout(players.length)
+  // tabliczka z imieniem czeka, aż nowy gracz dojdzie z lasu; ci, którzy byli od początku, mają ją od razu
+  const known = useRef<Set<string> | null>(null)
+  const fresh = useRef(new Set<string>())
+  if (!known.current) known.current = new Set(players.map((p) => p.id))
+  for (const p of players)
+    if (!known.current.has(p.id)) {
+      known.current.add(p.id)
+      fresh.current.add(p.id)
+    }
   const showTags = mode === 'idle' && !hideTags
   const peekIdx = hoverId ? players.findIndex((p) => p.id === hoverId) : -1
   const bubbleIdx = bubble ? players.findIndex((p) => p.id === bubble.playerId) : -1
@@ -181,9 +283,10 @@ export function Stage({
         players.map((p, i) => (
           <div
             key={p.id}
-            className={`tag${p.id === turnId ? ' turn' : ''}${p.id === markedId ? ' marked' : ''}${p.id === meId ? ' me' : ''}`}
+            className={`tag${p.id === turnId ? ' turn' : ''}${p.id === markedId ? ' marked' : ''}${p.id === meId ? ' me' : ''}${fresh.current.has(p.id) ? ' fresh' : ''}`}
             style={{ left: pct(pos[i].x, W), top: pct(pos[i].y + 2, H) }}
           >
+            <i style={{ background: COLORS[p.color % COLORS.length].base }} />
             {p.name}
           </div>
         ))}
@@ -203,24 +306,14 @@ export function Stage({
           />
         ))}
       {showPeek && (
-        <div
-          className="bubble peek"
-          style={{ left: `clamp(14%, ${pct(pos[peekIdx].x, W)}, 86%)`, top: pct(pos[peekIdx].y - 25, H) }}
-        >
+        <Bubble key={`peek${hoverId}`} idx={peekIdx} players={players} pos={pos} className="peek">
           <span className="peek-who">{L(`${players[peekIdx].name} mówi:`, `${players[peekIdx].name} said:`)}</span> {peek![hoverId!]}
-        </div>
+        </Bubble>
       )}
       {bubble && bubbleIdx >= 0 && mode === 'idle' && !showPeek && (
-        <div
-          key={bubble.key}
-          className="bubble"
-          style={{
-            left: `clamp(14%, ${pct(pos[bubbleIdx].x, W)}, 86%)`,
-            top: pct(pos[bubbleIdx].y - 25, H),
-          }}
-        >
+        <Bubble key={bubble.key} idx={bubbleIdx} players={players} pos={pos}>
           {bubble.text}
-        </div>
+        </Bubble>
       )}
     </div>
   )

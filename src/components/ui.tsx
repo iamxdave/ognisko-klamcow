@@ -1,12 +1,14 @@
+import { T } from './Pixel'
 import type { ReactNode } from 'react'
-import { avatarUrl } from '../scene/sprites'
+import type { Skin } from '../game/look'
+import { avatarUrl, skinOf } from '../scene/sprites'
 import { L } from '../i18n'
 
-export function Avatar({ color, size = 28, dead }: { color: number; size?: number; dead?: boolean }) {
+export function Avatar({ skin, size = 28, dead }: { skin: Skin; size?: number; dead?: boolean }) {
   return (
     <img
       className={`avatar${dead ? ' dead' : ''}`}
-      src={avatarUrl(color)}
+      src={avatarUrl(skinOf(skin))}
       width={size}
       height={Math.round(size * 1.5)}
       alt=""
@@ -19,13 +21,13 @@ export function Plate({ children, className = '', tone }: { children: ReactNode;
   return <div className={`plate${tone ? ` plate-${tone}` : ''} ${className}`}>{children}</div>
 }
 
-export function Modal({ children, onClose, wide }: { children: ReactNode; onClose?: () => void; wide?: boolean }) {
+export function Modal({ children, onClose, wide, bare }: { children: ReactNode; onClose?: () => void; wide?: boolean; bare?: boolean }) {
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
-      <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal="true">
+      <div className={`modal${wide ? ' wide' : ''}${bare ? ' bare' : ''}`} role="dialog" aria-modal="true">
         {onClose && (
           <button className="modal-x" onClick={onClose} aria-label={L('Zamknij', 'Close')}>
-            ✕
+            <T>✕</T>
           </button>
         )}
         {children}

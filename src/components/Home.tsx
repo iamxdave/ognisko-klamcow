@@ -1,3 +1,4 @@
+import { PixelTitle, T } from './Pixel'
 import { useEffect, useState } from 'react'
 import { Stage, useUiScale, useWide } from '../scene/Stage'
 import { CODE_LENGTH, cleanName, normalizeCode, randomRoomCode } from '../net/protocol'
@@ -76,7 +77,7 @@ export function Home({
             </label>
             {!initialCode && (
               <button className="btn big wide" onClick={() => go(randomRoomCode())}>
-                {L('Stwórz pokój ▶', 'Create room ▶')}
+                <T>{L('Stwórz pokój ▶', 'Create room ▶')}</T>
               </button>
             )}
             <div className="field">
@@ -131,8 +132,10 @@ export function Home({
         <div className="xbg">{stage}</div>
         <Topbar ui={ui} setUi={setUi} noLogo />
         <div className="home-title">
-          <h1 className="title-big">{L('Ognisko Kłamców', 'Liars’ Campfire')}</h1>
-          {intro}
+          <h1 className="title-px">
+            <PixelTitle label={L('Ognisko Kłamców', 'Liars’ Campfire')} lines={[{ t: L('OGNISKO', 'LIARS’'), s: 30 }, { t: L('KŁAMCÓW', 'CAMPFIRE'), s: 40 }]} />
+          </h1>
+          <p className="tagline">{L('Jedna osoba przy ognisku nie zna hasła. Dajcie podpowiedzi i zgadnijcie, kto kłamie.', 'One person at the fire doesn’t know the word. Give clues and work out who is lying.')}</p>
         </div>
         <aside className="side">
           <div className="side-stack">{plates}</div>

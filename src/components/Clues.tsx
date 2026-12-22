@@ -1,3 +1,4 @@
+import { T } from './Pixel'
 import { useEffect, useRef, useState } from 'react'
 import type { GameState } from '../game/types'
 import { clueRevealsWord } from '../game/text'
@@ -5,6 +6,7 @@ import { sfx } from '../audio/sfx'
 import { Avatar, Modal, Plate } from './ui'
 import { isHost, isOnline, nameOf, type Ctrl } from './ctrl'
 import { L } from '../i18n'
+import { COLORS, shade } from '../scene/sprites'
 
 export function ChatLog({ s }: { s: GameState }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -24,12 +26,12 @@ export function ChatLog({ s }: { s: GameState }) {
           <div key={cl.id}>
             {sep && (
               <div className="chat-sep">
-                — {L('runda', 'round')} {cl.round} —
+                <span>{L('Runda', 'Round')} {cl.round}</span>
               </div>
             )}
             <div className="chat-line">
-              {p && <Avatar color={p.color} size={16} />}
-              <b>{p?.name ?? '?'}:</b>
+              {p && <Avatar skin={p} size={20} />}
+              <b style={{ color: p && shade(COLORS[p.color % COLORS.length].base, 1.45) }}>{p?.name ?? '?'}</b>
               {cl.text ? (
                 <span className="chat-text">{L(`„${cl.text}”`, `“${cl.text}”`)}</span>
               ) : (
@@ -82,7 +84,7 @@ export function CluePanel({ c, onGuess, onRecall }: { c: Ctrl; onGuess: () => vo
         {!s.cluesDone && current ? (
           <>
             <div className={`now${net && myTurn ? ' mine' : ''}`}>
-              <Avatar color={current.color} size={36} />
+              <Avatar skin={current} size={36} />
               <div>
                 <div className="muted small">{net && myTurn ? L('Twoja kolej!', 'Your turn!') : L('Teraz podpowiada', 'Now giving a clue')}</div>
                 <div className="now-name">{net && myTurn ? L('Ty', 'You') : current.name}</div>
@@ -94,7 +96,7 @@ export function CluePanel({ c, onGuess, onRecall }: { c: Ctrl; onGuess: () => vo
                   <input
                     ref={inputRef}
                     className="input grow"
-                    placeholder={L('Podpowiedź (jedno słowo lub krótko)…', 'Clue (one word or short)…')}
+                    placeholder={L('Twoja podpowiedź…', 'Your clue…')}
                     value={text}
                     maxLength={40}
                     onChange={(e) => {
@@ -132,7 +134,7 @@ export function CluePanel({ c, onGuess, onRecall }: { c: Ctrl; onGuess: () => vo
             {host ? (
               <div className="row wrap">
                 <button className="btn" onClick={() => act({ type: 'startVoting' })}>
-                  {L('Głosowanie ▶', 'Vote ▶')}
+                  <T>{L('Głosowanie ▶', 'Vote ▶')}</T>
                 </button>
                 <button className="btn ghost" onClick={() => act({ type: 'extraRound' })}>
                   {L('+ jeszcze jedna runda', '+ one more round')}
@@ -152,10 +154,10 @@ export function CluePanel({ c, onGuess, onRecall }: { c: Ctrl; onGuess: () => vo
         <ChatLog s={s} />
         <div className="row wrap log-actions">
         <button className="btn danger" onClick={onGuess}>
-          {L('🗡 Zgaduję hasło', '🗡 I’ll guess the word')}
+          <T>{L('🗡 Zgaduję hasło', '🗡 I’ll guess the word')}</T>
         </button>
         <button className="btn ghost" onClick={onRecall}>
-          {L('👁 Moja karta', '👁 My card')}
+          <T>{L('👁 Moja karta', '👁 My card')}</T>
         </button>
         {!s.cluesDone && host && (
           <button className="btn ghost" onClick={() => act({ type: 'startVoting' })}>
@@ -236,7 +238,7 @@ export function GuessModal({ c, onClose }: { c: Ctrl; onClose: () => void }) {
             <div className="pick-grid">
               {s.players.map((p) => (
                 <button key={p.id} className="pick-card" onClick={() => pick(p.id)}>
-                  <Avatar color={p.color} size={28} />
+                  <Avatar skin={p} size={28} />
                   <span>{p.name}</span>
                 </button>
               ))}
@@ -245,7 +247,7 @@ export function GuessModal({ c, onClose }: { c: Ctrl; onClose: () => void }) {
         ) : (
           player && (
             <>
-              <Avatar color={player.color} size={56} />
+              <Avatar skin={player} size={56} />
               <div className="reveal-name blood">
                 {net ? L('Twój strzał', 'Your guess') : L(`${player.name} to impostor!`, `${player.name} is the impostor!`)}
               </div>

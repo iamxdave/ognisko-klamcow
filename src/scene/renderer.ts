@@ -3,7 +3,7 @@ import {
   ANCHOR_X,
   CANVAS_H,
   CANVAS_W,
-  EYES,
+  eyePixels,
   FIRE,
   H,
   LANTERN,
@@ -17,8 +17,10 @@ import {
   makeCanvas,
   monsterSprite,
   propFor,
+  lookOf,
   spriteFor,
 } from './sprites'
+import { HATS } from '../game/look'
 
 export type SceneMode = 'idle' | 'kill' | 'caught'
 
@@ -64,6 +66,8 @@ interface Actor {
   grow: number
   fear: boolean
   cheer: boolean
+  breathe: boolean
+  alpha: number
 }
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16)
@@ -121,6 +125,29 @@ function drawPine(g: CanvasRenderingContext2D, cx: number, base: number, h: numb
 }
 
 const HORIZON = 82
+/** Dwa pasma gór za lasem: dalsze jaśniejsze (mgła powietrzna), stoki od strony księżyca lekko rozjaśnione. */
+function ridge(x: number, k: number): number {
+  const tri = (v: number) => Math.abs(((v % 2) + 2) % 2 - 1)
+  return k === 0
+    ? 13 + tri(x / 47 + 0.3) * 15 + tri(x / 19 + 0.8) * 5 + tri(x / 7.3) * 2
+    : 9 + tri(x / 31 + 1.1) * 11 + tri(x / 13 + 0.2) * 5 + tri(x / 5.1) * 1.5
+}
+function mountains(g: CanvasRenderingContext2D, x0: number, x1: number) {
+  for (const k of [0, 1])
+    for (let x = x0; x < x1; x++) {
+      const h = Math.round(ridge(x, k))
+      const lit = ridge(x + 1, k) < ridge(x - 1, k)
+      const snow = k === 0 ? h * 0.34 + Math.sin(x * 1.7) * 1.5 + Math.sin(x * 0.6) * 1.5 : 0
+      for (let i = 0; i < h; i++) {
+        const y = HORIZON - 8 - h + i
+        const near = i / h
+        g.fillStyle = k === 0 ? (lit ? (i < snow ? '#31477a' : '#22355f') : i < snow * 0.6 ? '#22355f' : '#192950') : lit && near < 0.5 ? '#182849' : '#121e3c'
+        g.fillRect(x, y, 1, 1)
+      }
+      g.fillStyle = k === 0 ? '#121e3c' : '#0e1830'
+      g.fillRect(x, HORIZON - 8, 1, 8)
+    }
+}
 const MOON = { x: 262, y: 24, r: 11 }
 
 /**
@@ -136,7 +163,7 @@ function buildBackground(left = 0, top = 0): { bg: HTMLCanvasElement; trees: HTM
   tg.translate(left, top)
   const r = rng(1337)
 
-  const sky = ['#03040a', '#050814', '#080d1f', '#0c142b', '#121d3a']
+  const sky = ['#04060f', '#070c1c', '#0c142e', '#132145', '#1d3260']
   for (let y = 0; y < HORIZON; y++) {
     const f = (y / HORIZON) * (sky.length - 1)
     const i = Math.floor(f)
@@ -194,8 +221,9 @@ function buildBackground(left = 0, top = 0): { bg: HTMLCanvasElement; trees: HTM
     }
   }
 
+  mountains(g, 0, W)
   // odległe wzgórza
-  g.fillStyle = '#0a1121'
+  g.fillStyle = '#0b1428'
   for (let x = 0; x < W; x++) {
     const h = 10 + Math.sin(x / 37) * 4 + Math.sin(x / 13 + 1) * 2
     g.fillRect(x, HORIZON - 12 - Math.round(h), 1, Math.round(h) + 12)
@@ -240,10 +268,51 @@ function buildBackground(left = 0, top = 0): { bg: HTMLCanvasElement; trees: HTM
     for (let x = FIRE.x - crx; x < FIRE.x + crx; x++) {
       const e = ((x - FIRE.x) / crx) ** 2 + ((y - FIRE.y - 6) / cry) ** 2
       if (e < 1 && (e < 0.72 || bayer(x, y) < (1 - e) / 0.28)) {
-        g.fillStyle = r() < 0.06 ? '#2c261b' : '#1c1811'
+        const n = Math.sin(x / 9 + Math.sin(y / 5) * 2) + Math.sin(y / 4.2 + x / 23)
+        const tone = 1 - e + n * 0.09
+        g.fillStyle = r() < 0.05 ? '#4a3c28' : bayer(x, y) < (tone - 0.35) * 1.7 ? '#33281a' : '#241d13'
         g.fillRect(x, y, 1, 1)
       }
     }
+  }
+  // kępki trawy na skraju polany i pojedyncze źdźbła w środku
+  for (let k = 0; k < 210; k++) {
+    const a = r() * Math.PI * 2
+    const f = k < 150 ? 0.86 + r() * 0.2 : 0.45 + r() * 0.35
+    const x = Math.round(FIRE.x + Math.cos(a) * crx * f)
+    const y = Math.round(FIRE.y + 6 + Math.sin(a) * cry * f)
+    if (y < HORIZON + 6 || y > H - 3) continue
+    const toFire = x < FIRE.x ? 1 : -1
+    g.fillStyle = '#1b3a22'
+    g.fillRect(x, y - 1, 1, 2)
+    g.fillRect(x - toFire, y, 1, 1)
+    g.fillStyle = '#3c5f30'
+    g.fillRect(x + toFire, y - (r() < 0.5 ? 2 : 1), 1, 2)
+  }
+  // kłody do siedzenia po obu stronach ognia: tu nigdy nie stoi żadna postać
+  for (const [lx, ly, w, dir] of [
+    [FIRE.x - 46, FIRE.y + 6, 24, 1],
+    [FIRE.x + 24, FIRE.y + 4, 17, -1],
+  ] as const) {
+    g.fillStyle = 'rgba(0,0,0,0.45)'
+    g.fillRect(lx - (dir > 0 ? 4 : 0), ly + 5, w + 4, 2)
+    g.fillStyle = '#120b07'
+    g.fillRect(lx, ly - 1, w, 7)
+    g.fillStyle = '#4a2f1c'
+    g.fillRect(lx + 1, ly, w - 2, 5)
+    g.fillStyle = '#7a5232'
+    g.fillRect(lx + 1, ly, w - 2, 2)
+    g.fillStyle = '#a87444'
+    for (let i = 2; i < w - 3; i += 1) if (r() < 0.6) g.fillRect(lx + i, ly, 1, 1)
+    g.fillStyle = '#341f12'
+    for (let i = 3; i < w - 3; i += 4) g.fillRect(lx + i, ly + 3, 2, 1)
+    const ex = dir > 0 ? lx + w - 5 : lx
+    g.fillStyle = '#120b07'
+    g.fillRect(ex, ly - 1, 5, 7)
+    g.fillStyle = '#c08a54'
+    g.fillRect(ex + 1, ly, 3, 5)
+    g.fillStyle = '#8a5c36'
+    g.fillRect(ex + 2, ly + 1, 1, 3)
   }
 
   // kamienie wokół ogniska
@@ -293,7 +362,7 @@ function buildBackground(left = 0, top = 0): { bg: HTMLCanvasElement; trees: HTM
 function drawExtension(g: CanvasRenderingContext2D, tg: CanvasRenderingContext2D, left: number, top: number) {
   const r = rng(4242)
   const out = (x: number, y: number) => x < 0 || y < 0
-  const sky = ['#03040a', '#050814', '#080d1f', '#0c142b', '#121d3a']
+  const sky = ['#04060f', '#070c1c', '#0c142e', '#132145', '#1d3260']
   for (let y = -top; y < H; y++)
     for (let x = -left; x < W; x++) {
       if (!out(x, y)) continue
@@ -332,8 +401,9 @@ function drawExtension(g: CanvasRenderingContext2D, tg: CanvasRenderingContext2D
     g.fillStyle = r() < 0.6 ? '#173321' : '#050b07'
     g.fillRect(x, y, 1, r() < 0.4 ? 2 : 1)
   }
+  mountains(g, -left, 0)
   // wzgórza
-  g.fillStyle = '#0a1121'
+  g.fillStyle = '#0b1428'
   for (let x = -left; x < 0; x++) {
     const h = 10 + Math.sin(x / 37) * 4 + Math.sin(x / 13 + 1) * 2
     g.fillRect(x, HORIZON - 12 - Math.round(h), 1, Math.round(h) + 12)
@@ -382,7 +452,7 @@ function buildExtensionShade(left: number, top: number): HTMLCanvasElement {
       // poniżej nieba las dalej od ogniska ciemnieje aż do prawie czerni
       const t = Math.min(1, Math.max(0, -x / (left * 0.85)))
       const deep = t * t * (3 - 2 * t) * Math.min(1, Math.max(0, (y - 30) / 40))
-      const k = q * (0.82 + 0.16 * deep)
+      const k = q * (0.76 + 0.22 * deep)
       const i = (Y * CW + X) * 4
       d[i] = 4
       d[i + 1] = 6
@@ -542,7 +612,7 @@ function maskAlpha(x: number, y: number, radius: number): number {
   const dx = x - FIRE.x
   const dy = (y - (FIRE.y - 4)) * 1.55
   const dist = Math.sqrt(dx * dx + dy * dy) / radius
-  let a = Math.min(1, Math.max(0, (dist - 0.38) / 1.3))
+  let a = Math.min(1, Math.max(0, (dist - 0.5) / 1.3))
   const vx = (x - W / 2) / (W / 2)
   const vy = (y - H / 2) / (H / 2)
   a = Math.min(1, a + Math.max(0, Math.sqrt(vx * vx * 0.8 + vy * vy) - 0.82) * 0.9)
@@ -571,15 +641,17 @@ function buildMask(radius: number): HTMLCanvasElement {
       const q = Math.min(LEVELS, Math.floor(a * LEVELS + b)) / LEVELS
       const i = (y * W + x) * 4
       if (q === 0 && dist < 0.6) {
+        const w = 1 - dist / 0.6
+        const lv = Math.floor(w * 4 + b)
         d[i] = 255
-        d[i + 1] = 150
-        d[i + 2] = 60
-        d[i + 3] = b < 0.5 ? 30 : 16
+        d[i + 1] = 138 + lv * 9
+        d[i + 2] = 48 + lv * 6
+        d[i + 3] = [8, 26, 44, 60, 72][lv]
       } else {
         d[i] = 4
         d[i + 1] = 6
         d[i + 2] = 14
-        d[i + 3] = Math.round(q * 0.82 * 255)
+        d[i + 3] = Math.round(q * 0.76 * 255)
       }
     }
   }
@@ -1202,6 +1274,172 @@ export class ForestRenderer {
     g.globalAlpha = 1
   }
 
+  private castShadow(x: number, y: number, fire: number) {
+    const g = this.g
+    const dx = x - FIRE.x
+    const dy = (y - FIRE.y - 4) * 1.6
+    const d = Math.hypot(dx, dy) || 1
+    const ux = dx / d
+    const uy = (dy / d) * 0.42
+    const len = 26
+    g.fillStyle = 'rgba(0,0,0,0.45)'
+    g.fillRect(Math.round(x - 6), Math.round(y - 1), 12, 2)
+    const seen = new Set<number>()
+    for (let i = 0; i < len; i++) {
+      const f = i / len
+      const hw = 5.5 * (1 - f * 0.35)
+      const cx = x + ux * i
+      const cy = y + uy * i
+      const px = -uy * 2.2
+      const py = ux * 0.42
+      const pl = Math.hypot(px, py) || 1
+      for (let j = -hw; j <= hw; j += 0.5) {
+        const X = Math.round(cx + (px / pl) * j)
+        const Y = Math.round(cy + (py / pl) * j * 0.5)
+        const key = X * 1000 + Y
+        if (seen.has(key)) continue
+        seen.add(key)
+        if (bayer(X, Y) < f * 0.95) continue
+        g.fillStyle = `rgba(4,4,8,${0.72 * Math.min(1, fire)})`
+        g.fillRect(X, Y, 1, 1)
+      }
+    }
+  }
+
+  private rimTmp = makeCanvas(CANVAS_W, CANVAS_H)
+  private rimLight(a: Actor, fire: number, red: boolean) {
+    const face = this.facing(a)
+    const spr = spriteFor(a.color, face.back ? 'back' : 'front', a.breathe)
+    const t = this.rimTmp.getContext('2d')!
+    t.setTransform(1, 0, 0, 1, 0, 0)
+    t.globalCompositeOperation = 'source-over'
+    t.clearRect(0, 0, CANVAS_W, CANVAS_H)
+    if (face.flip) {
+      t.translate(CANVAS_W, 0)
+      t.scale(-1, 1)
+    }
+    t.globalAlpha = 0.42
+    t.drawImage(spr, 0, 0)
+    t.globalAlpha = 1
+    t.setTransform(1, 0, 0, 1, 0, 0)
+    t.globalCompositeOperation = 'source-atop'
+    // światło pada od strony ognia: z boku, a na postaci z tyłu koła także od dołu
+    const side = Math.max(-1, Math.min(1, (FIRE.x - a.x) / 45))
+    const cx = CANVAS_W / 2 + side * 9
+    const cy = face.back ? 7 : CANVAS_H - 5
+    const gr = t.createRadialGradient(cx, cy, 0, cx, cy, 15)
+    const c = red ? '255,90,100' : '255,178,92'
+    gr.addColorStop(0, `rgba(${c},${0.75 * Math.min(1.1, fire)})`)
+    gr.addColorStop(1, `rgba(${c},0)`)
+    t.fillStyle = gr
+    t.fillRect(0, 0, CANVAS_W, CANVAS_H)
+    this.g.globalAlpha = a.alpha
+    this.g.drawImage(this.rimTmp, Math.round(a.x - ANCHOR_X), Math.round(a.y - CANVAS_H + a.bob))
+    this.g.globalAlpha = 1
+  }
+
+  private places = new Map<string, { x: number; y: number; from: { x: number; y: number }; at: number; dur: number; fresh: boolean }>()
+  private walking = new Set<string>()
+  private firstLayout = true
+  /** Nowy gracz wychodzi z lasu na swoje miejsce, a reszta przesuwa się w kręgu, zamiast przeskakiwać. */
+  private walk(A: Actor[], now: number) {
+    this.walking.clear()
+    for (const a of A) {
+      let p = this.places.get(a.id)
+      if (!p) {
+        const ux = (a.hx - FIRE.x) / 100
+        const from = { x: a.hx + ux * 70, y: a.hy + ((a.hy - FIRE.y - 4) / 34) * 22 }
+        p = { x: a.hx, y: a.hy, from, at: this.firstLayout ? -1e9 : now, dur: 1500, fresh: true }
+        this.places.set(a.id, p)
+      } else if (p.x !== a.hx || p.y !== a.hy) {
+        const t = Math.min(1, (now - p.at) / p.dur)
+        p = { x: a.hx, y: a.hy, from: { x: p.from.x + (p.x - p.from.x) * t, y: p.from.y + (p.y - p.from.y) * t }, at: now, dur: 600, fresh: false }
+        this.places.set(a.id, p)
+      }
+      const t = Math.min(1, Math.max(0, (now - p.at) / p.dur))
+      if (t >= 1) continue
+      this.walking.add(a.id)
+      a.x = p.from.x + (p.x - p.from.x) * t
+      a.y = p.from.y + (p.y - p.from.y) * t
+      if (p.fresh) a.alpha = Math.min(1, t * 2.2)
+    }
+    const ids = new Set(A.map((a) => a.id))
+    for (const id of [...this.places.keys()]) if (!ids.has(id)) this.places.delete(id)
+    this.firstLayout = false
+  }
+
+  /** Rekwizyty żyją: para znad kubka, nuty z gitary, zarumieniona pianka, błysk korony. */
+  private liveProps(A: Actor[], now: number) {
+    const g = this.g
+    const px = (x: number, y: number, c: string, w = 1, h = 1) => ((g.fillStyle = c), g.fillRect(Math.round(x), Math.round(y), w, h))
+    for (const a of A) {
+      if (a.dead || a.hidden || a.monster || this.walking.has(a.id)) continue
+      const f = this.facing(a)
+      const X = (cx: number) => Math.round(a.x - ANCHOR_X) + (f.flip ? CANVAS_W - 1 - cx : cx)
+      const Y = (cy: number) => Math.round(a.y - CANVAS_H + a.bob) + cy
+      const item = propFor(a.color)
+      if (item === 'kubek' && !f.back)
+        for (let k = 0; k < 3; k++) {
+          const t = (now / 1500 + k / 3 + a.i * 0.3) % 1
+          px(X(15 + Math.round(Math.sin(t * 7 + k))), Y(14 - t * 9), `rgba(225,235,245,${0.6 * (1 - t)})`)
+        }
+      if (item === 'gitara')
+        for (let k = 0; k < 2; k++) {
+          const t = (now / 2600 + k / 2 + a.i * 0.2) % 1
+          const nx = X(19) + Math.round(Math.sin(t * 6) * 2)
+          const ny = Y(6 - t * 13)
+          const c = `rgba(255,214,120,${Math.min(1, 2.4 * (1 - t))})`
+          px(nx, ny, c, 1, 4)
+          px(nx - 1, ny + 3, c, 2, 1)
+          px(nx + 1, ny, c, 1, 2)
+        }
+      if (item === 'pianka') {
+        const hot = Math.sin(now / 900 + a.i) > 0
+        px(X(0), Y(11), hot ? '#f0b266' : '#fff4e6', 1, 2)
+      }
+      if (HATS[lookOf(a.color).hat] === 'korona') {
+        const t = (now / 1900 + a.i * 0.31) % 1
+        if (t < 0.12) {
+          px(X(11) - 1, Y(4), '#fffbe0', 3, 1)
+          px(X(11), Y(3), '#fffbe0', 1, 3)
+        }
+      }
+      if (HATS[lookOf(a.color).hat] === 'czolowka' && !f.back) {
+        const gr = g.createRadialGradient(X(10) + 1, Y(8), 0, X(10) + 1, Y(8), 9)
+        gr.addColorStop(0, 'rgba(255,240,190,0.4)')
+        gr.addColorStop(1, 'rgba(255,240,190,0)')
+        g.globalCompositeOperation = 'lighter'
+        g.fillStyle = gr
+        g.fillRect(X(10) - 9, Y(8) - 9, 20, 18)
+        g.globalCompositeOperation = 'source-over'
+      }
+    }
+  }
+
+  /** Płomień jako jedna bryła z języków ognia (szum przesuwany w górę), w czterech tonach. */
+  private flameBody(now: number, fire: number, red: boolean, wind: number) {
+    const g = this.g
+    const pal = red ? ['#ffe3ea', '#ff7d93', '#ff3558', '#a01038'] : ['#fff8d2', '#ffd75a', '#ff9524', '#dd4a1c']
+    const hh = Math.round(27 * Math.min(1.35, Math.max(0.2, fire)))
+    const t = now / 1000
+    const noise = (x: number, y: number) =>
+      Math.sin(x * 0.75 + Math.sin(y * 0.28 + t * 5.1) * 1.6 + t * 1.7) * 0.5 +
+      Math.sin(x * 1.45 - y * 0.35 - t * 8.3) * 0.28 +
+      Math.sin(y * 0.55 + t * 11 + x * 0.4) * 0.22
+    for (let y = 0; y < hh; y++) {
+      const f = y / hh
+      const half = 9.5 * Math.min(1.2, fire) * Math.pow(1 - f, 0.72) * Math.min(1, 0.72 + f * 2.2)
+      const sway = Math.sin(t * 3.1 + f * 3) * 1.6 * f + wind * f * f * 13
+      for (let x = -12; x <= 12; x++) {
+        const d = Math.abs(x - sway) / Math.max(0.6, half)
+        const v = 1 - d + noise(x, y) * (0.22 + f * 0.5) - f * 0.22
+        if (v < 0.06) continue
+        g.fillStyle = v > 0.88 ? pal[0] : v > 0.56 ? pal[1] : v > 0.27 ? pal[2] : pal[3]
+        g.fillRect(FIRE.x + x, FIRE.y - 1 - y, 1, 1)
+      }
+    }
+  }
+
   private ring(x: number, y: number, color: string, now: number) {
     const g = this.g
     g.fillStyle = color
@@ -1237,7 +1475,10 @@ export class ForestRenderer {
       grow: 1,
       fear: false,
       cheer: false,
+      breathe: false,
+      alpha: 1,
     }))
+    if (P.mode === 'idle') this.walk(actors, now)
 
     let fire = 1
     let red = false
@@ -1256,7 +1497,8 @@ export class ForestRenderer {
       if (a.dead || a.fear) continue
       if (a.cheer) a.bob = Math.sin(now / 110 + a.i * 2) > 0 ? -3 : 0
       else if (a.id === P.turnId && P.mode === 'idle') a.bob = Math.sin(now / 140) > 0 ? -2 : 0
-      else a.bob = Math.sin(now / 380 + a.i * 1.7) > 0.55 ? -1 : 0
+      else if (this.walking.has(a.id)) a.bob = Math.floor(now / 110) % 2 ? -2 : 0
+      else a.breathe = Math.sin(now / 520 + a.i * 1.7) > 0.15
       // krótki podskok, gdy postać odwraca się po najechaniu
       if (a.id === P.hoverId && P.mode === 'idle' && now - this.hoverAt < 170) a.bob = -2
     }
@@ -1311,8 +1553,7 @@ export class ForestRenderer {
         g.drawImage(deadSpriteFor(a.color), Math.round(a.hx - 9), Math.round(a.hy - 13))
         continue
       }
-      g.fillStyle = 'rgba(0,0,0,0.35)'
-      g.fillRect(Math.round(a.x - 5), Math.round(a.y - 1), 11, 2)
+      this.castShadow(a.x, a.y, fire)
       if (a.monster) {
         // rośnie od wysokości zwykłej postaci do pełnej formy
         const s = 0.7 + 0.3 * a.grow
@@ -1323,7 +1564,8 @@ export class ForestRenderer {
         continue
       }
       const face = this.facing(a)
-      const spr = spriteFor(a.color, face.back ? 'back' : 'front')
+      const spr = spriteFor(a.color, face.back ? 'back' : 'front', a.breathe)
+      g.globalAlpha = a.alpha
       const dx = Math.round(a.x - ANCHOR_X)
       const dy = Math.round(a.y - CANVAS_H + a.bob)
       if (face.flip) {
@@ -1333,6 +1575,7 @@ export class ForestRenderer {
         g.drawImage(spr, 0, 0)
         g.restore()
       } else g.drawImage(spr, dx, dy)
+      g.globalAlpha = 1
     }
     // klatka spadająca, zanim potwór się pojawi w sortowaniu (np. tuż nad nim)
     if (cage && impIdx >= 0 && !actors[impIdx].monster) this.drawCage(cage.x, cage.y)
@@ -1367,14 +1610,17 @@ export class ForestRenderer {
       }
     }
 
+    for (const a of sorted) if (!a.dead && !a.hidden && !a.monster) this.rimLight(a, fire, red)
     this.updateParticles(dt, fire, red, wind)
     this.drawParticles(fire, red)
+    this.flameBody(now, fire, red, wind)
+    this.liveProps(actors, now)
     // ciepła poświata wokół ogniska
     {
-      const rr = Math.max(6, 30 * Math.min(1.4, fire) + flick)
+      const rr = Math.max(6, 46 * Math.min(1.4, fire) + flick)
       const gr = g.createRadialGradient(FIRE.x, FIRE.y - 6, 0, FIRE.x, FIRE.y - 6, rr)
-      gr.addColorStop(0, red ? 'rgba(255,60,80,0.22)' : 'rgba(255,180,90,0.2)')
-      gr.addColorStop(0.5, red ? 'rgba(200,30,60,0.07)' : 'rgba(255,120,40,0.07)')
+      gr.addColorStop(0, red ? 'rgba(255,60,80,0.22)' : 'rgba(255,180,90,0.34)')
+      gr.addColorStop(0.5, red ? 'rgba(200,30,60,0.07)' : 'rgba(255,120,40,0.1)')
       gr.addColorStop(1, 'rgba(255,100,30,0)')
       g.globalCompositeOperation = 'lighter'
       g.fillStyle = gr
@@ -1474,7 +1720,9 @@ export class ForestRenderer {
       const blink = Math.sin(now / 1900 + a.i * 3.1) > 0.985
       if (blink) continue
       g.fillStyle = 'rgba(225,238,255,0.9)'
-      for (const [ex, ey] of EYES) g.fillRect(Math.round(a.x - ANCHOR_X + ex), Math.round(a.y - CANVAS_H + a.bob + ey), 1, a.fear ? 1 : 2)
+      const eflip = this.facing(a).flip
+      const up = a.breathe ? 1 : 0
+      if (a.alpha > 0.7) for (const [ex, ey, eh] of eyePixels(a.color, a.fear)) g.fillRect(Math.round(a.x - ANCHOR_X) + (eflip ? CANVAS_W - 1 - ex : ex), Math.round(a.y - CANVAS_H + a.bob) + ey - up, 1, eh)
     }
 
     // wykrzykniki: wszyscy wskazują ujawnionego impostora
@@ -1529,7 +1777,7 @@ export class ForestRenderer {
     const cur = actors.find((a) => a.id === P.turnId)
     if (cur && P.mode === 'idle') {
       const ax = Math.round(cur.x)
-      const ay = Math.round(cur.y - 27 + (Math.sin(now / 180) > 0 ? 0 : 1))
+      const ay = Math.round(cur.y - (HATS[lookOf(cur.color).hat] === 'brak' ? 27 : 31) + (Math.sin(now / 180) > 0 ? 0 : 1))
       g.fillStyle = '#000'
       for (let r = 0; r < 4; r++) g.fillRect(ax - (3 - r) - 1, ay + r - 1, (3 - r) * 2 + 3, 3)
       g.fillStyle = '#f2b84b'

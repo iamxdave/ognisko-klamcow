@@ -41,6 +41,9 @@ const SERVER_EN: [RegExp, string][] = [
   [/^Ta akcja nie jest dostępna online\.$/, 'This action is not available online.'],
   [/^Opuszczono pokój\.$/, 'You left the room.'],
   [/^Gospodarz usunął Cię z pokoju\.$/, 'The host removed you from the room.'],
+  [/^Możesz zmienić tylko swój wygląd\.$/, 'You can only change your own look.'],
+  [/^Nieprawidłowy wygląd postaci\.$/, 'Invalid character look.'],
+  [/^Ten kolor jest już zajęty\.$/, 'That colour is already taken.'],
 ]
 
 export function serverText(msg: string): string {

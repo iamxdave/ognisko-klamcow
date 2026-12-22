@@ -1,3 +1,4 @@
+import { PixelTitle, T } from './Pixel'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Action } from '../game/types'
 import { Stage, useUiScale, useWide } from '../scene/Stage'
@@ -91,8 +92,8 @@ function SoundMenu({ ui, setUi }: { ui: UiPrefs; setUi: (f: (u: UiPrefs) => UiPr
   return (
     <div className="sound-menu" ref={ref}>
       <button className={`btn ghost small${open ? ' on' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        {muted ? '🔇' : '🔊'}
-        <span className="sound-label"> {L('Dźwięk', 'Sound')}</span> ▾
+        <T>{muted ? '🔇' : '🔊'}</T>
+        <span className="sound-label"> {L('Dźwięk', 'Sound')}</span> <T>▾</T>
       </button>
       {open && (
         <div className="sound-pop plate">
@@ -303,10 +304,20 @@ export function Game({
       {wide && <div className="xbg">{stage}</div>}
       <Topbar ui={ui} setUi={setUi} onLogo={() => setConfirmQuit(true)} mid={mid}>
         <button className="btn ghost small" onClick={() => setConfirmQuit(true)} title={net ? L('Opuść pokój', 'Leave room') : 'Menu'}>
-          ✕
+          <T>✕</T>
         </button>
       </Topbar>
 
+      {wide && s.phase === 'results' && s.outcome && (
+        <div className="home-title result-title">
+          <PixelTitle
+            key={s.outcome.winner}
+            tone={s.outcome.winner === 'crew' ? 'fire' : 'blood'}
+            label={s.outcome.winner === 'crew' ? L('WYGRYWA OGNISKO', 'THE CAMPFIRE WINS') : L('WYGRYWA IMPOSTOR', 'THE IMPOSTOR WINS')}
+            lines={[{ t: L('WYGRYWA', 'WINNER:'), s: 20 }, { t: s.outcome.winner === 'crew' ? L('OGNISKO', 'CAMPFIRE') : 'IMPOSTOR', s: 40 }]}
+          />
+        </div>
+      )}
       {wide ? (
         <aside className={`side${s.phase === 'lobby' ? ' with-foot' : ''}`}>{panels}</aside>
       ) : (

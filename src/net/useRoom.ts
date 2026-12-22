@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Action } from '../game/types'
+import { loadSkin } from '../game/storage'
 import type { ClientMsg, RoomView, ServerMsg } from './protocol'
 
 export const SERVER_URL: string =
@@ -39,7 +40,7 @@ export function useRoom(code: string, name: string) {
       ws.onopen = () => {
         retry = 0
         setStatus('open')
-        const hello: ClientMsg = { t: 'hello', clientId: getClientId(), name: nameRef.current }
+        const hello: ClientMsg = { t: 'hello', clientId: getClientId(), name: nameRef.current, skin: loadSkin() }
         ws.send(JSON.stringify(hello))
         ping = window.setInterval(() => ws.readyState === WebSocket.OPEN && ws.send('ping'), 25000)
       }

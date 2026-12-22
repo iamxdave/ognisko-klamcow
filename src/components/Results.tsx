@@ -1,3 +1,4 @@
+import { T } from './Pixel'
 import type { GameState } from '../game/types'
 import { ChatLog } from './Clues'
 import { Avatar, Plate } from './ui'
@@ -46,7 +47,7 @@ export function EndingPanel({ s, onSkip }: { s: GameState; onSkip: () => void })
         <div className={`ending-title ${killing ? 'blood' : 'lamp'}`}>{killing ? L('Ognisko przygasa…', 'The fire is dying down…') : L('Impostor zdemaskowany!', 'Impostor unmasked!')}</div>
         <p>{reasonText(s)}</p>
         <button className="btn ghost wide" onClick={onSkip}>
-          {L('Pomiń ▶▶', 'Skip ▶▶')}
+          <T>{L('Pomiń ▶▶', 'Skip ▶▶')}</T>
         </button>
       </Plate>
     </div>
@@ -83,16 +84,25 @@ export function ResultsPanel({ c, onNext }: { c: Ctrl; onNext: () => void }) {
                 const p = byId.get(target)
                 return (
                   <li key={target} className={target === s.impostorId ? 'imp' : ''}>
-                    {p && <Avatar color={p.color} size={16} />} <b>{p?.name}</b> ← {voters.map((v) => byId.get(v)?.name).join(', ')}
+                    {p && <Avatar skin={p} size={20} />} <b>{p?.name}</b>
+                    <span className="voters">
+                      <small>{L('głosowali:', 'voted by:')}</small>
+                      {voters.map((v) => {
+                        // głosujący mógł już wyjść z pokoju
+                        const voter = byId.get(v)
+                        return voter && <Avatar key={v} skin={voter} size={20} />
+                      })}
+                      <em>{voters.length}</em>
+                    </span>
                   </li>
                 )
               })}
           </ul>
         )}
         {isHost(c) ? (
-          <div className="row wrap">
+          <div className="stack-btns">
             <button className="btn big" onClick={onNext}>
-              {L('Kolejna gra ▶', 'Next game ▶')}
+              <T>{L('Kolejna gra ▶', 'Next game ▶')}</T>
             </button>
             <button className="btn ghost" onClick={() => act({ type: 'toLobby' })}>
               {L('Gracze i zasady', 'Players & rules')}
@@ -110,7 +120,7 @@ export function ResultsPanel({ c, onNext }: { c: Ctrl; onNext: () => void }) {
         <ol className="ranking">
           {ranking.map((p) => (
             <li key={p.id}>
-              <Avatar color={p.color} size={16} /> <span className="grow">{p.name}</span>
+              <Avatar skin={p} size={20} /> <span className="grow">{p.name}</span>
               {p.id === s.impostorId && <span className="tagmini">impostor</span>}
               <b>{p.score}</b>
             </li>

@@ -1,3 +1,5 @@
+import { EYE_STYLES, HATS, ITEMS, type Look, type Skin } from '../game/look'
+
 export const W = 320
 export const H = 180
 export const FIRE = { x: 160, y: 122 }
@@ -31,22 +33,22 @@ const BODY_FRONT = mirror([
   '....ooo',
   '...olcc',
   '..olccc',
-  '..olcss',
-  '.olcsss',
-  '.olcsss',
-  '.ollcss',
-  '.olllcc',
-  'ollcccc',
+  '..olchh',
+  '.olchss',
+  '.olhsss',
+  '.olhsss',
+  '.ollhss',
+  'olllchh',
   'olccccc',
   'olccccc',
-  'olccccc',
-  'olccccc',
-  'olccccc',
+  'olccdcc',
+  'olccdcc',
+  'olcdccc',
   'oldcccc',
   '.oddddd',
   '..obo..',
   '..ooo..',
-])
+], { l: 'd', h: 'e' })
 const BODY_BACK = mirror([
   '....ooo',
   '...olcc',
@@ -56,12 +58,12 @@ const BODY_BACK = mirror([
   '.olcccc',
   '.ollccc',
   '.olllcc',
-  'ollcccc',
+  'olllccc',
   'olccccc',
-  'olccccc',
-  'olccccc',
-  'olccccc',
-  'olccccc',
+  'olccdcc',
+  'olccdcc',
+  'olccdcc',
+  'olcdccc',
   'oldcccc',
   '.oddddd',
   '..obo..',
@@ -86,28 +88,65 @@ export const EYES: [number, number][] = [
 /** 12 rekwizytów na 12 kolorów: kolory graczy są unikalne, więc rekwizyty też się nie powtarzają. */
 export const PROPS = ['szalik', 'czapka', 'latarenka', 'kubek', 'pianka', 'plecak', 'koszyk', 'gitara', 'kapelusz', 'kijek', 'koc', 'wianek'] as const
 export type Prop = (typeof PROPS)[number]
-export const propFor = (color: number): Prop => PROPS[color % PROPS.length]
+/**
+ * Postać na scenie opisuje jedna liczba (klucz pamięci podręcznej): kolor + 12·(1 + czapka + 12·przedmiot + 144·oczy).
+ * Sam kolor (0–11) oznacza domyślny zestaw.
+ */
+const DEF: [number, number][] = [[0, 1], [new Date().getMonth() === 11 ? 2 : 1, 0], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [0, 7], [3, 0], [0, 8], [0, 9], [4, 0]]
+export function lookOf(n: number): Look & { color: number } {
+  const color = n % 12
+  const e = Math.floor(n / 12) - 1
+  if (e < 0) return { color, hat: DEF[color][0], item: DEF[color][1], eyes: 0 }
+  return { color, hat: e % 12, item: Math.floor(e / 12) % 12, eyes: Math.floor(e / 144) }
+}
+export const packLook = (l: Look & { color: number }) => l.color + 12 * (1 + l.hat + 12 * l.item + 144 * l.eyes)
+export const skinOf = (p: Skin) => (p.look ? packLook({ color: p.color, ...p.look }) : p.color)
+export const propFor = (n: number): string => ITEMS[lookOf(n).item]
+/** piksele oczu (x, y, wysokość) względem płótna postaci */
+export function eyePixels(n: number, fear = false): [number, number, number][] {
+  const p = (x: number, y: number, h = 1): [number, number, number] => [PADX + x, PADY + y, h]
+  if (fear) return [p(5, 4), p(8, 4)]
+  switch (EYE_STYLES[lookOf(n).eyes]) {
+    case 'wesole': return [p(4, 6), p(5, 5), p(6, 6), p(7, 6), p(8, 5), p(9, 6)]
+    case 'senne': return [p(4, 6), p(5, 6), p(8, 6), p(9, 6)]
+    case 'zdziwione': return [p(4, 5, 2), p(5, 5, 2), p(8, 5, 2), p(9, 5, 2)]
+    case 'chytre': return [p(4, 5), p(5, 6), p(8, 6), p(9, 5)]
+    case 'oczko': return [p(5, 5, 2), p(8, 6), p(9, 6)]
+    default: return [p(5, 5, 2), p(8, 5, 2)]
+  }
+}
 /** kolor dodatku (szalik, czapka, kubek, koc…) dobrany do koloru peleryny tak, żeby się odróżniał */
 const ACCENTS = ['#e8e0cc', '#3f8fd9', '#e8c24a', '#d9503f', '#e8e0cc', '#e8c24a', '#e8e0cc', '#e8c24a', '#e8c24a', '#e8e0cc', '#d9503f', '#e8c24a']
 /** środek światła latarenki w płótnie postaci (przed odbiciem) */
 export const LANTERN = { x: PADX + 14, y: PADY + 12 }
 
+function hatArt(h: string, view: 'front' | 'back'): PropArt[] {
+  switch (h) {
+    case 'czapka': return [{ rows: ['.....pp.....', '....oaao....', '...oaaaao...', '..oaaaaaao..', '..oAAAAAAo..'], dx: 1, dy: -3 }]
+    case 'mikolaj': return [{ rows: ['..........ww', '........oowo', '......orro..', '....orrrro..', '..owwwwwwwo.'], dx: 1, dy: -4 }]
+    case 'kapelusz': return [{ rows: ['.....oooo.....', '....oHHHHo....', '...ohhhhhho...', 'ooHHHHHHHHHHoo'], dx: 0, dy: -3 }]
+    case 'wianek': return [{ rows: ['.Y.R.W.Y.', 'gGgGgGgGg'], dx: 2, dy: 0 }]
+    case 'uszka': return [{ rows: ['.o........o.', 'olo......oco', 'olpo....opco', 'olcco..occdo'], dx: 1, dy: -2 }]
+    case 'grzybek': return [{ rows: ['....oooo....', '..ooRRRRoo..', '.oRWWRRRWRo.', 'oRRWWRRRRRRo', 'orrrrrRWWrro', '.oooooooooo.'], dx: 1, dy: -4 }]
+    case 'sowa': return [{ rows: view === 'front' ? ['.o....o.', '.oBBBBo.', '.oYkYko.', '.oBNNBo.', '.oNBBNo.'] : ['.o....o.', '.oBBBBo.', '.oBBBBo.', '.oBNNBo.', '.oNBBNo.'], dx: 3, dy: -4 }]
+    case 'czolowka': return view === 'front' ? [{ rows: ['...oYYo...', 'kkkoyyokkk'], dx: 2, dy: 1 }] : [{ rows: ['kkkkkkkkkk'], dx: 2, dy: 2 }]
+    case 'korona': return [{ rows: ['oo..oo..oo', 'oyo.yy.oyo', 'oyyoyyoyyo', 'oYyRyyRyYo'], dx: 2, dy: -3 }]
+    case 'listek': return [{ rows: ['...oo...', '..oGGo..', '.oGgGo..', '..oGo...', '...g....'], dx: 3, dy: -4 }]
+    case 'kwiatek': return [{ rows: ['.W.', 'WYW', '.W.'], dx: 9, dy: 0 }]
+  }
+  return []
+}
 interface PropArt {
   rows: string[]
   dx: number
   dy: number
 }
-function propArt(p: Prop, view: 'front' | 'back'): PropArt[] {
-  const december = new Date().getMonth() === 11
+function propArt(p: string, view: 'front' | 'back'): PropArt[] {
   switch (p) {
     case 'szalik':
       return view === 'front'
         ? [{ rows: ['oaaaaaaaaaao', '.oaaaaaaaao.', '.......oao..', '.......oao..', '.......ooo..'], dx: 1, dy: 7 }]
         : [{ rows: ['oaaaaaaaaaao', '.oaaaaaaaao.', '..oao.......', '..oao.......', '..ooo.......'], dx: 1, dy: 7 }]
-    case 'czapka':
-      return december
-        ? [{ rows: ['..........ww', '........oowo', '......orro..', '....orrrro..', '..owwwwwwwo.'], dx: 1, dy: -4 }]
-        : [{ rows: ['.....pp.....', '....oaao....', '...oaaaao...', '..oAAAAAAo..'], dx: 1, dy: -3 }]
     case 'latarenka':
       return [{ rows: ['.oo.', 'o..o', 'oooo', 'oyyo', 'oYyo', 'oooo'], dx: 12, dy: 8 }]
     case 'kubek':
@@ -131,17 +170,14 @@ function propArt(p: Prop, view: 'front' | 'back'): PropArt[] {
             { rows: ['......S', '.....S.', '....S..', '...S...', '..S....', '.S.....'], dx: 3, dy: 8 },
           ]
         : [{ rows: ['..oo..', '..No..', '..No..', '..No..', '.oBBo.', 'oBBBBo', 'oBkBBo', 'oBBBBo', '.oooo.'], dx: 4, dy: 3 }]
-    case 'kapelusz':
-      return [{ rows: ['.....oooo.....', '....oHHHHo....', '...ohhhhhho...', 'ooHHHHHHHHHHoo'], dx: 0, dy: -3 }]
     case 'kijek':
       return [{ rows: ['oo', 'NN', 'No', 'No', 'No', 'No', 'No', 'No', 'No', 'No', 'No', 'No', 'No', 'No', 'No', 'No', 'oo'], dx: 13, dy: 1 }]
     case 'koc':
       return view === 'front'
         ? [{ rows: ['oKaKaKaKaKaKao', 'oaKaKaKaKaKaKo', 'oKa........aKo', 'oa..........ao'], dx: 0, dy: 7 }]
         : [{ rows: ['oKaKaKaKaKaKao', 'oaKaKaKaKaKaKo', 'oKaKaKaKaKaKao', 'oaKaKaKaKaKaKo', '.oooooooooooo.'], dx: 0, dy: 7 }]
-    case 'wianek':
-      return [{ rows: ['.Y.R.W.Y.', 'gGgGgGgGg'], dx: 2, dy: -1 }]
   }
+  return []
 }
 
 const GHOST = ['..ggg..', '.ggggg.', 'gkgggkg', 'ggggggg', 'ggggggg', 'ggggggg', 'g.ggg.g']
@@ -171,6 +207,8 @@ interface Pal {
   d: string
   s: string
   b: string
+  h: string
+  e: string
 }
 
 function palette(base: string, back = false): Pal {
@@ -181,6 +219,8 @@ function palette(base: string, back = false): Pal {
     d: shade(base, back ? 0.5 : 0.62),
     s: '#0a0a10',
     b: '#2a1d16',
+    h: shade(base, 1.5),
+    e: shade(base, 1.12),
   }
 }
 
@@ -262,7 +302,22 @@ function blit(g: CanvasRenderingContext2D, rows: string[], pal: Record<string, s
 }
 
 /** Postać z rekwizytem, bez oczu (oczy rysuje scena, bo mrugają). */
-export function spriteFor(color: number, view: 'front' | 'back' = 'front'): HTMLCanvasElement {
+export function spriteFor(color: number, view: 'front' | 'back' = 'front', breathe = false): HTMLCanvasElement {
+  if (breathe) {
+    // wdech: tułów z głową unosi się o piksel, stopy zostają na ziemi
+    const k = `breathe:${color}:${view}`
+    let b = cache.get(k)
+    if (!b) {
+      const src = spriteFor(color, view)
+      b = makeCanvas(CANVAS_W, CANVAS_H)
+      const bg = b.getContext('2d')!
+      const cut = CANVAS_H - 5
+      bg.drawImage(src, 0, 1, CANVAS_W, cut, 0, 0, CANVAS_W, cut)
+      bg.drawImage(src, 0, cut, CANVAS_W, 5, 0, cut, CANVAS_W, 5)
+      cache.set(k, b)
+    }
+    return b
+  }
   const key = `alive:${color}:${view}`
   let c = cache.get(key)
   if (!c) {
@@ -294,9 +349,17 @@ export function spriteFor(color: number, view: 'front' | 'back' = 'front'): HTML
       g: '#2a5420',
     }
     const prop = propFor(color)
+    const hat = HATS[lookOf(color).hat]
+    const own = palette(base, view === 'back')
     if (prop === 'pianka') pal.o = '#6b4a2a' // kijek
     if (prop === 'kubek') pal.w = 'rgba(220,230,240,0.55)' // para
     for (const art of propArt(prop, view)) blit(g, art.rows, pal, PADX + art.dx, PADY + art.dy)
+    const hp: Record<string, string> = { ...pal, o: '#05060a', w: '#f4f0e6', l: own.l, c: own.c, d: own.d }
+    if (hat === 'uszka') hp.p = '#e8a0a0'
+    if (hat === 'sowa') Object.assign(hp, { B: '#a07a52', N: '#d0ac78' })
+    if (hat === 'grzybek') Object.assign(hp, { r: '#8f1f20', R: '#c8302a' })
+    if (hat === 'czapka' && base === accent) hp.a = '#e8e0cc'
+    for (const art of hatArt(hat, view)) blit(g, art.rows, hp, PADX + art.dx, PADY + art.dy)
     cache.set(key, c)
   }
   return c
@@ -339,11 +402,21 @@ export function avatarUrl(color: number): string {
     g.imageSmoothingEnabled = false
     g.drawImage(src, sx, sy, cw, ch, 0, 0, cw * S, ch * S)
     g.fillStyle = '#e9f1ff'
-    for (const [x, y] of EYES) g.fillRect((x - sx) * S, (y - sy) * S, S, S * 2)
+    for (const [x, y, h] of eyePixels(color)) g.fillRect((x - sx) * S, (y - sy) * S, S, S * h)
     u = cv.toDataURL()
     urlCache.set(color, u)
   }
   return u
+}
+
+/** Cała postać z zapasem na czapkę i przedmiot (do edytora wyglądu). */
+export function fullUrl(n: number, view: 'front' | 'back' = 'front'): string {
+  const c = makeCanvas(CANVAS_W, CANVAS_H)
+  const g = c.getContext('2d')!
+  g.drawImage(spriteFor(n, view), 0, 0)
+  g.fillStyle = '#e9f1ff'
+  if (view === 'front') for (const [x, y, h] of eyePixels(n)) g.fillRect(x, y, 1, h)
+  return c.toDataURL()
 }
 
 export function layout(n: number): { x: number; y: number }[] {
