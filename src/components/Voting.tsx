@@ -63,7 +63,7 @@ export function VotePanel({
     <div className="side-stack clue-stack">
       <Plate tone="blood">
         <h2 className="h2">{L('Głosowanie', 'Voting')}</h2>
-        {s.settings.voteMode === 'secret' && !net && (
+        {!net && s.settings.voteMode === 'secret' && (
           <>
             {voterId ? (
               <>
@@ -89,7 +89,7 @@ export function VotePanel({
             )}
           </>
         )}
-        {s.settings.voteMode === 'secret' && net && (
+        {net && (
           <>
             <p className="small">
               {!myVote
@@ -111,25 +111,17 @@ export function VotePanel({
             )}
           </>
         )}
-        {s.settings.voteMode === 'open' &&
-          (host ? (
-            <>
-              <p className="small">
-                {net
-                  ? L('Po dyskusji wskaż podejrzanego w imieniu wszystkich', 'After the discussion, point at the suspect for everyone')
-                  : L('Wspólnie wybierzcie podejrzanego', 'Choose the suspect together')}
-                {L(': kliknij postać przy ognisku albo imię poniżej.', ': click a figure by the fire or a name below.')}
-              </p>
-              <VoteGrid players={s.players} onPick={onAccuse} />
-            </>
-          ) : (
+        {!net && s.settings.voteMode === 'open' && (
+          <>
             <p className="small">
               {L(
-                `Dyskutujcie! ${nameOf(c, net?.hostId)} wskaże, kogo wyrzucacie z ogniska.`,
-                `Discuss! ${nameOf(c, net?.hostId)} will point at who gets banished from the fire.`,
+                'Wspólnie wybierzcie podejrzanego: kliknij postać przy ognisku albo imię poniżej.',
+                'Choose the suspect together: click a figure by the fire or a name below.',
               )}
             </p>
-          ))}
+            <VoteGrid players={s.players} onPick={onAccuse} />
+          </>
+        )}
         <p className="muted small">{L('Remis w głosowaniu = impostor ucieka w ciemność i wygrywa.', 'A tied vote = the impostor escapes into the dark and wins.')}</p>
       </Plate>
 

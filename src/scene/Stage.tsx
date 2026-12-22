@@ -3,6 +3,7 @@ import { ForestRenderer, type SceneMode } from './renderer'
 import { COLORS, FIRE, H, W, layout, lookOf, skinOf } from './sprites'
 import type { Look } from '../game/look'
 import { L } from '../i18n'
+import { Icon } from '../components/Pixel'
 
 export interface StagePlayer {
   id: string
@@ -26,6 +27,8 @@ interface Props {
   interactive?: boolean
   onPick?: (id: string) => void
   onEnd?: () => void
+  /** lobby: kliknięcie postaci lub jej imienia otwiera edytor wyglądu (online tylko swojej) */
+  onEdit?: (id: string) => void
   crt?: boolean
   meId?: string | null
   hideTags?: boolean
@@ -190,6 +193,7 @@ export function Stage({
   interactive,
   onPick,
   onEnd,
+  onEdit,
   crt,
   meId,
   hideTags,
@@ -202,6 +206,7 @@ export function Stage({
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [fit, setFit] = useState<Fit | null>(null)
   const reserve = wide?.reserve ?? 0
+  const canEdit = (id: string) => !!onEdit && (!meId || id === meId)
 
   // szeroki układ: mierzymy pudełko i liczymy, ile lasu i nieba dorysować
   useLayoutEffect(() => {
@@ -253,7 +258,7 @@ export function Stage({
       impostorId,
       mode,
       instant,
-      hoverId: pickable || peek || interactive ? hoverId : null,
+      hoverId: pickable || peek || interactive || (hoverId && canEdit(hoverId)) ? hoverId : null,
       pickable: !!pickable && hoverId !== pickExclude,
       markedId,
       onEnd,
@@ -286,23 +291,35 @@ export function Stage({
             className={`tag${p.id === turnId ? ' turn' : ''}${p.id === markedId ? ' marked' : ''}${p.id === meId ? ' me' : ''}${fresh.current.has(p.id) ? ' fresh' : ''}`}
             style={{ left: pct(pos[i].x, W), top: pct(pos[i].y + 2, H) }}
           >
-            <i style={{ background: COLORS[p.color % COLORS.length].base }} />
-            {p.name}
+            {canEdit(p.id) ? (
+              <button className="tag-edit" onClick={() => onEdit!(p.id)} aria-label={L(`Zmień wygląd: ${p.name}`, `Change look: ${p.name}`)}>
+                <i style={{ background: COLORS[p.color % COLORS.length].base }} />
+                {p.name}
+                <Icon n="brush" s={2} />
+                {p.id === meId && <span className="tag-hint">{L('zmień wygląd', 'change look')}</span>}
+              </button>
+            ) : (
+              <>
+                <i style={{ background: COLORS[p.color % COLORS.length].base }} />
+                {p.name}
+              </>
+            )}
           </div>
         ))}
       {mode === 'idle' &&
-        (pickable || peek || interactive) &&
+        (pickable || peek || interactive || onEdit) &&
         players.map((p, i) => (
           <button
             key={p.id}
-            className={`pick${pickable && p.id !== pickExclude ? ' can' : ''}`}
+            className={`pick${(pickable && p.id !== pickExclude) || canEdit(p.id) ? ' can' : ''}`}
+            tabIndex={onEdit ? -1 : undefined}
             aria-label={pickable && p.id !== pickExclude ? L(`Wskaż: ${p.name}`, `Point at: ${p.name}`) : p.name}
             style={{ left: pct(pos[i].x, W), top: pct(pos[i].y + 1, H) }}
             onMouseEnter={() => setHoverId(p.id)}
             onMouseLeave={() => setHoverId((h) => (h === p.id ? null : h))}
             onFocus={() => setHoverId(p.id)}
             onBlur={() => setHoverId(null)}
-            onClick={() => (pickable && p.id !== pickExclude ? onPick?.(p.id) : setHoverId(p.id))}
+            onClick={() => (onEdit ? canEdit(p.id) && onEdit(p.id) : pickable && p.id !== pickExclude ? onPick?.(p.id) : setHoverId(p.id))}
           />
         ))}
       {showPeek && (

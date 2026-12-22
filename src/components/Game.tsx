@@ -4,7 +4,9 @@ import type { Action } from '../game/types'
 import { Stage, useUiScale, useWide } from '../scene/Stage'
 import type { SceneMode } from '../scene/renderer'
 import { setMusicMood, sfx } from '../audio/sfx'
+import { saveSkin } from '../game/storage'
 import { Lobby } from './Lobby'
+import { LookEditor } from './LookEditor'
 import { OnlineReveal, RecallModal, RevealModal } from './Reveal'
 import { CluePanel, GuessModal } from './Clues'
 import { AccuseModal, LastChanceModal, VotePanel } from './Voting'
@@ -154,6 +156,9 @@ export function Game({
   const uiScale = useUiScale()
   const [guessOpen, setGuessOpen] = useState(false)
   const [recallOpen, setRecallOpen] = useState(false)
+  /** czyj wygląd jest właśnie zmieniany (lobby) */
+  const [lookId, setLookId] = useState<string | null>(null)
+  const looked = s.phase === 'lobby' ? s.players.find((p) => p.id === lookId) : undefined
   const [accuseId, setAccuseId] = useState<string | null>(null)
   const [confirmQuit, setConfirmQuit] = useState(false)
   /** tajne głosowanie: kto teraz głosuje na tym urządzeniu i na kogo wskazał (czeka na zatwierdzenie) */
@@ -162,6 +167,7 @@ export function Game({
   useEffect(() => {
     setGuessOpen(false)
     setRecallOpen(false)
+    setLookId(null)
     setAccuseId(null)
     setVoterId(null)
     setMusicMood(s.phase === 'voting' ? 'voting' : 'calm')
@@ -196,6 +202,7 @@ export function Game({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ui.lang])
 
+  const closeLook = useCallback(() => setLookId(null), [])
   const onEnd = useCallback(() => act({ type: 'endingDone' } as Action), [act])
 
   const mode: SceneMode =
@@ -211,11 +218,11 @@ export function Game({
     for (const cl of s.clues)
       if (cl.round === s.round) peek[cl.playerId] = cl.text ? L(`„${cl.text}”`, `“${cl.text}”`) : L('(pominięto turę)', '(turn skipped)')
 
-  // wskazywanie na scenie: przy wspólnym głosowaniu prowadzący, przy tajnym ten, kto właśnie głosuje
-  const secret = s.settings.voteMode === 'secret'
+  // wskazywanie na scenie: przy tajnym głosowaniu ten, kto właśnie głosuje, a przy wspólnym (jedno urządzenie) ktokolwiek
+  const secret = !!net || s.settings.voteMode === 'secret'
   // głos można zmieniać, dopóki wszyscy nie zagłosują (online); oddaje się go od razu, bez zatwierdzania
   const castingId = secret ? (net ? net.me : voterId) : null
-  const scenePick = s.phase === 'voting' && !accuseId ? (secret ? castingId !== null : isHost(c)) : false
+  const scenePick = s.phase === 'voting' && !accuseId ? (secret ? castingId !== null : true) : false
   const castVote = (targetId: string) => {
     const v = net ? net.me : voterId
     if (!v || targetId === v || s.votes[v] === targetId) return
@@ -239,6 +246,7 @@ export function Game({
       peek={s.phase === 'clues' || s.phase === 'voting' ? peek : undefined}
       onPick={(id) => (secret ? castVote(id) : setAccuseId(id))}
       onEnd={onEnd}
+      onEdit={s.phase === 'lobby' ? setLookId : undefined}
       crt={ui.crt}
       meId={net?.me ?? null}
       wide={wide ? { reserve: Math.round(SIDE_RESERVE * uiScale) } : undefined}
@@ -247,7 +255,7 @@ export function Game({
 
   const panels = (
     <>
-      {s.phase === 'lobby' && <Lobby c={c} onStart={onStart} />}
+      {s.phase === 'lobby' && <Lobby c={c} onStart={onStart} onLook={setLookId} />}
       {s.phase === 'reveal' && (
         <div className="side-stack">
           <div className="plate">
@@ -340,6 +348,20 @@ export function Game({
         </main>
       )}
 
+      {looked && (
+        <LookEditor
+          key={looked.id}
+          player={looked}
+          players={s.players}
+          onSwitch={net ? undefined : setLookId}
+          onChange={(skin) => {
+            act({ type: 'look', id: looked.id, skin })
+            // online każdy ustawia tylko siebie, więc ta przeglądarka zapamięta wygląd na następny pokój
+            if (net) saveSkin(skin)
+          }}
+          onClose={closeLook}
+        />
+      )}
       {s.phase === 'reveal' && (net ? <OnlineReveal c={c} /> : <RevealModal c={c} />)}
       {s.phase === 'lastChance' && <LastChanceModal c={c} />}
       {guessOpen && <GuessModal c={c} onClose={() => setGuessOpen(false)} />}

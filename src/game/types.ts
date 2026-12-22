@@ -17,6 +17,7 @@ export interface Player {
 export interface Settings {
   rounds: number
   hintMode: HintMode
+  /** tylko na jednym urządzeniu; online każdy zawsze głosuje sam */
   voteMode: VoteMode
   lastChance: boolean
   categories: string[]

@@ -33,7 +33,6 @@ const HOST_ONLY: Action['type'][] = [
   'startVoting',
   'extraRound',
   'forceVotes',
-  'openVote',
 ]
 
 export class Room extends DurableObject<Env> {
@@ -46,7 +45,11 @@ export class Room extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
     ctx.blockConcurrencyWhile(async () => {
       const saved = await ctx.storage.get<RoomData>('room')
-      if (saved) this.data = { ...saved, state: { ...initialState(), ...saved.state } }
+      if (saved) {
+        const state = { ...initialState(), ...saved.state }
+        // online każdy głosuje sam; starsze pokoje mogły mieć włączone „gospodarz wskazuje”
+        this.data = { ...saved, state: { ...state, settings: { ...state.settings, voteMode: 'secret' } } }
+      }
     })
   }
 
@@ -196,6 +199,7 @@ export class Room extends DurableObject<Env> {
     if (HOST_ONLY.includes(a.type) && !host) return 'Tylko gospodarz może to zrobić.'
     if (a.type === 'settings') {
       const patch = { ...a.patch }
+      delete patch.voteMode
       if ('lang' in patch && patch.lang !== 'pl' && patch.lang !== 'en') delete patch.lang
       if ('customWords' in patch)
         patch.customWords = Array.isArray(patch.customWords) ? parseCustomWords(patch.customWords.map(String).join('\n')) : []

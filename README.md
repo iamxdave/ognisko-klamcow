@@ -19,7 +19,7 @@ Po kolei dajecie podpowiedzi, na końcu głosujecie, kto kłamie. A jeśli impos
 4. **Głosowanie** – każdy głosuje u siebie (albo gospodarz wskazuje po dyskusji). Remis = impostor ucieka.
 5. **Ostatnia szansa** – złapany impostor może jeszcze zgadnąć hasło (opcjonalnie).
 
-3–12 graczy w pokoju, ponad 300 haseł w 16 kategoriach.
+3–12 graczy w pokoju, ponad 600 haseł w 32 kategoriach.
 
 ## Uruchomienie lokalne
 

@@ -6,6 +6,7 @@ import { CANVAS_H, CANVAS_W, COLORS, fullUrl, lookOf, packLook, skinOf } from '.
 import { sfx } from '../audio/sfx'
 import { L } from '../i18n'
 import { Icon } from './Pixel'
+import { Avatar } from './ui'
 
 const HAT_PL = ['Bez czapki', 'Czapka', 'Mikołajowa', 'Kapelusz', 'Wianek', 'Uszka', 'Grzybek', 'Sowa', 'Czołówka', 'Korona', 'Listek', 'Kwiatek']
 const ITEM_PL = ['Nic', 'Szalik', 'Latarenka', 'Kubek', 'Pianka', 'Plecak', 'Koszyk', 'Gitara', 'Kijek', 'Koc']
@@ -26,8 +27,34 @@ function Tile({ n, crop, on, name, onClick }: { n: number; crop: 'head' | 'face'
   )
 }
 
-export function LookEditor({ player, players, onChange, onClose }: { player: Player; players: Player[]; onChange: (skin: Skin) => void; onClose: () => void }) {
-  const look = lookOf(skinOf(player))
+export function LookEditor({
+  player,
+  players,
+  onChange,
+  onClose,
+  onSwitch,
+}: {
+  player: Player
+  players: Player[]
+  onChange: (skin: Skin) => void
+  onClose: () => void
+  /** jedno urządzenie: przełączanie, czyją postać zmieniamy */
+  onSwitch?: (id: string) => void
+}) {
+  // online odpowiedź serwera przychodzi z opóźnieniem: wybór widać od razu, a kolejne kliknięcia liczą się od niego
+  const [draft, setDraft] = useState<Skin | null>(null)
+  const saved = skinOf(player)
+  const shown = draft ? skinOf(draft) : saved
+  useEffect(() => {
+    if (!draft) return
+    // kasujemy tylko ten wybór, którego dotyczy odpowiedź — w międzyczasie mogło paść kolejne kliknięcie
+    const drop = () => setDraft((d) => (d === draft ? null : d))
+    if (skinOf(draft) === saved) return drop()
+    // serwer odmówił (np. ktoś właśnie zajął kolor) — wracamy do tego, co jest zapisane
+    const t = setTimeout(drop, 2500)
+    return () => clearTimeout(t)
+  }, [draft, saved])
+  const look = lookOf(shown)
   const [back, setBack] = useState(false)
   const [pop, setPop] = useState(0)
   const taken = new Map(players.filter((p) => p.id !== player.id).map((p) => [p.color, p.name]))
@@ -35,7 +62,9 @@ export function LookEditor({ player, players, onChange, onClose }: { player: Pla
     sfx.click()
     setPop((k) => k + 1)
     const { color, ...rest } = { ...look, ...patch }
-    onChange({ color, look: rest })
+    const next = { color, look: rest }
+    setDraft(next)
+    onChange(next)
   }
   const root = useRef(document.querySelector('.app'))
   useEffect(() => {
@@ -56,11 +85,23 @@ export function LookEditor({ player, players, onChange, onClose }: { player: Pla
   )
   return createPortal(
     <div className="modal-back look-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal look" role="dialog" aria-modal="true">
+      <div className="modal look" role="dialog" aria-modal="true" aria-label={L('Wygląd postaci', 'Character look')}>
+        <button className="look-x" onClick={onClose} aria-label={L('Zamknij', 'Close')} title={L('Zamknij', 'Close')}>
+          <Icon n="close" s={3} />
+        </button>
+        {onSwitch && players.length > 1 && (
+          <div className="look-who">
+            {players.map((p) => (
+              <button key={p.id} className={p.id === player.id ? 'on' : ''} aria-pressed={p.id === player.id} onClick={() => onSwitch(p.id)}>
+                <Avatar skin={p} size={20} /> {p.name}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="look-left">
           <div className="look-stage">
             <div className="look-glow" />
-            <img key={pop} className="look-fig" src={fullUrl(skinOf(player), back ? 'back' : 'front')} width={CANVAS_W * 9} height={CANVAS_H * 9} alt="" />
+            <img key={pop} className="look-fig" src={fullUrl(shown, back ? 'back' : 'front')} width={CANVAS_W * 9} height={CANVAS_H * 9} alt="" />
             <div className="look-shadow" />
           </div>
           <div className="look-name">{player.name}</div>
@@ -72,6 +113,7 @@ export function LookEditor({ player, players, onChange, onClose }: { player: Pla
               <Icon n="dice" /> {L('Losuj', 'Random')}
             </button>
           </div>
+          <p className="look-note">{L('Zmiany zapisują się od razu.', 'Changes are saved right away.')}</p>
         </div>
         <div className="look-right">
           <h2 className="h2">{L('Wygląd postaci', 'Character look')}</h2>

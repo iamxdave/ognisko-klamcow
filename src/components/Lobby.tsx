@@ -5,10 +5,8 @@ import type { HintMode, Player, Settings, VoteMode } from '../game/types'
 import { ALL_CATEGORY_IDS, CUSTOM_ID, MAX_CUSTOM_WORDS, categoriesFor, customCategoryName, parseCustomWords, wordCount } from '../game/words'
 import { L, getLang, type Lang } from '../i18n'
 import { freeColor } from '../game/look'
-import { saveSkin } from '../game/storage'
 import { sfx } from '../audio/sfx'
 import { Avatar, Plate, Seg } from './ui'
-import { LookEditor } from './LookEditor'
 import { Icon, T } from './Pixel'
 import { isHost, isOnline, nameOf, type Ctrl } from './ctrl'
 
@@ -80,11 +78,11 @@ function NameEdit({ p, c }: { p: Player; c: Ctrl }) {
   )
 }
 
-export function Lobby({ c, onStart }: { c: Ctrl; onStart: () => void }) {
+export function Lobby({ c, onStart, onLook }: { c: Ctrl; onStart: () => void; onLook: (id: string) => void }) {
   const { s, act, net } = c
   const [name, setName] = useState('')
-  const [lookId, setLookId] = useState<string | null>(null)
-  const looked = s.players.find((p) => p.id === lookId)
+  // online zmieniasz siebie, na jednym urządzeniu każdego (w edytorze można przełączać graczy)
+  const lookFirst = net ? s.players.find((p) => p.id === net.me) : s.players[0]
   const host = isHost(c)
   const full = s.players.length >= MAX_PLAYERS
   const canStart = s.players.length >= MIN_PLAYERS
@@ -119,26 +117,18 @@ export function Lobby({ c, onStart }: { c: Ctrl; onStart: () => void }) {
   const lang: Lang = st.lang ?? 'pl'
   const cats = categoriesFor(lang)
   const custom = st.customWords ?? []
+  const picked = cats.filter((x) => st.categories.includes(x.id)).length
+  // same własne hasła: liczymy tylko je
+  const words = (picked || !st.categories.includes(CUSTOM_ID) ? wordCount(lang, st.categories) : 0) + (st.categories.includes(CUSTOM_ID) ? custom.length : 0)
   const toggleCat = (id: string) => {
     const has = st.categories.includes(id)
     const next = has ? st.categories.filter((x) => x !== id) : [...st.categories, id]
-    if (next.length) set({ categories: next })
+    // pusty wybór = losowanie ze wszystkich
+    set({ categories: next })
   }
 
   return (
     <>
-      {looked && (
-        <LookEditor
-          player={looked}
-          players={s.players}
-          onChange={(skin) => {
-            act({ type: 'look', id: looked.id, skin })
-            // online każdy ustawia tylko siebie, więc ta przeglądarka zapamięta wygląd na następny pokój
-            if (net) saveSkin(skin)
-          }}
-          onClose={() => setLookId(null)}
-        />
-      )}
       <div className="side-stack side-scroll">
         {net && <Invite code={net.code} />}
 
@@ -162,13 +152,23 @@ export function Lobby({ c, onStart }: { c: Ctrl; onStart: () => void }) {
               </button>
             </div>
           )}
+          {lookFirst && (
+            <button className="look-cta" onClick={() => onLook(lookFirst.id)}>
+              <Avatar skin={lookFirst} size={28} />
+              <span>
+                <b>{net ? L('Zmień swój wygląd', 'Change your look') : L('Zmień wygląd postaci', 'Change characters’ looks')}</b>
+                <small>{L('kolor, czapka, przedmiot, oczy', 'colour, hat, item, eyes')}</small>
+              </span>
+              <Icon n="brush" s={3} />
+            </button>
+          )}
           <ul className="plist">
             {s.players.map((p, i) => {
               const mine = !net || p.id === net.me
               return (
                 <li key={p.id} className={isOnline(c, p.id) ? '' : 'offline'}>
                   {net && <span className={`dot${isOnline(c, p.id) ? ' on' : ''}`} title={isOnline(c, p.id) ? 'online' : 'offline'} />}
-                  <button className="ava-btn" disabled={!mine} onClick={() => setLookId(p.id)} aria-label={L(`Zmień wygląd: ${p.name}`, `Change look: ${p.name}`)}>
+                  <button className="ava-btn" disabled={!mine} onClick={() => onLook(p.id)} aria-label={L(`Zmień wygląd: ${p.name}`, `Change look: ${p.name}`)}>
                     <Avatar skin={p} size={24} />
                     <Icon n="brush" s={2} />
                   </button>
@@ -271,24 +271,27 @@ export function Lobby({ c, onStart }: { c: Ctrl; onStart: () => void }) {
                 onChange={(hintMode) => set({ hintMode })}
               />
             </label>
-            <label className="field">
-              <span>{L('Głosowanie', 'Voting')}</span>
-              <Seg<VoteMode>
-                value={st.voteMode}
-                options={[
-                  { value: 'secret', label: net ? L('Każdy głosuje', 'Everyone votes') : L('Tajne (po kolei)', 'Secret (in turns)') },
-                  { value: 'open', label: net ? L('Gospodarz wskazuje', 'Host points') : L('Wspólne', 'Together') },
-                ]}
-                onChange={(voteMode) => set({ voteMode })}
-              />
-            </label>
+            {/* online każdy głosuje sam, więc nie ma czego wybierać */}
+            {!net && (
+              <label className="field">
+                <span>{L('Głosowanie', 'Voting')}</span>
+                <Seg<VoteMode>
+                  value={st.voteMode}
+                  options={[
+                    { value: 'secret', label: L('Tajne (po kolei)', 'Secret (in turns)') },
+                    { value: 'open', label: L('Wspólne', 'Together') },
+                  ]}
+                  onChange={(voteMode) => set({ voteMode })}
+                />
+              </label>
+            )}
             <label className="check">
               <input type="checkbox" checked={st.lastChance} onChange={(e) => set({ lastChance: e.target.checked })} />
               <span>{L('Ostatnia szansa: złapany impostor może jeszcze zgadnąć hasło', 'Last chance: a caught impostor can still guess the word')}</span>
             </label>
             <div className="field">
               <span>
-                {L('Kategorie', 'Categories')} <span className="muted">({L(`${wordCount(lang)} haseł`, `${wordCount(lang)} words`)})</span>
+                {L('Kategorie', 'Categories')} <span className="muted">({picked ? L(`wybrane ${picked} z ${cats.length}, haseł: ${words}`, `${picked} of ${cats.length} picked, ${words} words`) : L(`wszystkie, haseł: ${words}`, `all, ${words} words`)})</span>
               </span>
               <div className="chips">
                 {cats.map((cat) => (
@@ -311,6 +314,9 @@ export function Lobby({ c, onStart }: { c: Ctrl; onStart: () => void }) {
                   onClick={() => set({ categories: custom.length ? [...ALL_CATEGORY_IDS, CUSTOM_ID] : ALL_CATEGORY_IDS })}
                 >
                   {L('wszystkie', 'all')}
+                </button>
+                <button type="button" className="chip all" disabled={!st.categories.length} onClick={() => set({ categories: [] })}>
+                  {L('odznacz', 'clear')}
                 </button>
               </div>
             </div>

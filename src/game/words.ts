@@ -49,6 +49,30 @@ const RAW_PL: [id: string, name: string, data: string][] = [
     'Żabka:hot dog|blokowisko:trzepak|trzepak:podwórko|działka:grill|wesele:wódka|ciocia na imieninach:pytania|kolejka w urzędzie:numerek|Paczkomat:kod|PKP:opóźnienie|kebab po imprezie:noc|grill w ogródku:kiełbasa|Mikołaj w kościele:prezent|majówka:długi weekend|Kraków:smok|Gdańsk:Neptun|Zakopianka:korek|Lidl:tydzień|Polsat:serial|Kiepscy:Ferdek|Klan:serial|M jak miłość:Grabina|Szkło kontaktowe:telewizja|pierogi babci:niedziela|kapcie:goście|dresiarz:trzy paski|Janusz:Passat|Grażyna:sklep'],
   ['gry', 'Gry i zabawy',
     'chowany:liczenie|berek:goniony|Monopoly:hotel|Uno:karty|Jenga:wieża|kalambury:gesty|Państwa-Miasta:litera|warcaby:plansza|kółko i krzyżyk:kratki|Tetris:klocki|Among Us:statek|GTA:auta|FIFA:mecz|The Sims:domek|Wiedźmin 3:Geralt|Counter-Strike:bomba|Candy Crush:cukierki|Snake:telefon|Twister:kolory|bilard:kij|statki:trafiony|Dixit:obrazki|poker:blef|ruletka:kasyno|kręgle w barze:strike'],
+  ['oboz', 'Pod namiotem',
+    'namiot:śledzie|śpiwór:zamek|karimata:plecy|komar:swędzenie|konserwa:otwieracz|menażka:zupa|harcerz:mundurek|kiełbasa na patyku:musztarda|straszna historia:szept|podchody:strzałki|zielona noc:pasta do zębów|hamak:drzewa|termos:herbata|kleszcz:pęseta|scyzoryk:ostrze|zgubiony szlak:mapa|kajak:wiosło|toi toi:festiwal|nocna warta:sen|dziurawy materac:pompka'],
+  ['klamstwa', 'Kłamstwa i wymówki',
+    'pies zjadł mi zadanie:szkoła|korek na drodze:spóźnienie|rozładowany telefon:bateria|ból głowy:tabletka|już wychodzę:prysznic|dieta od jutra:poniedziałek|zwolnienie lekarskie:termometr|Prima Aprilis:żart|wykrywacz kłamstw:pot|plotka:szept|fałszywy banknot:pieniądze|alibi:zbrodnia|peruka:włosy|przebranie:wąsy|blef:karty|szpieg:tajemnica|podrobiona torebka:targ|przeczytany regulamin:akceptuję|zdrada:szminka|oszust:zaufanie'],
+  ['wpadki', 'Wpadki i wstyd',
+    'rozpięty rozporek:spodnie|SMS do złej osoby:wyślij|potknięcie na schodach:poręcz|szpinak na zębach:uśmiech|papier na bucie:toaleta|zapomniane imię:znajomy|włączony mikrofon:spotkanie|spóźnienie na pociąg:peron|zatrzaśnięte drzwi:klucze|plama na koszuli:kawa|bąk w windzie:zapach|pęknięte spodnie:schylanie|machanie do obcego:ręka|zgubiony telefon:dzwonienie|zaspanie do pracy:budzik|przypalony obiad:dym|czkawka:oddech|ptasia kupa:ramię|odrzucona karta:kasa|mówienie do siebie:ulica'],
+  ['strachy', 'Strachy i dreszcze',
+    'horror:krzyk|klątwa:pech|nawiedzony dom:skrzypienie|koszmar:poduszka|czarny kot:przesąd|piątek trzynastego:kalendarz|laleczka voodoo:szpilki|zacięta winda:alarm|cień na ścianie:światło|straszny klaun:balonik|labirynt:wyjście|potwór pod łóżkiem:dzieciństwo|skrzypiąca podłoga:kroki|lęk wysokości:krawędź|trumna:wieko|wywoływanie duchów:stolik|Drakula:Transylwania|Frankenstein:śruby|szkielet:kości|ciemny las:gałęzie'],
+  ['supermoce', 'Supermoce',
+    'latanie:peleryna|niewidzialność:nikt|czytanie w myślach:głowa|teleportacja:chwila|podróż w czasie:przeszłość|supersiła:ciężar|rozmowa ze zwierzętami:szczekanie|nieśmiertelność:wieczność|zatrzymanie czasu:bezruch|rentgen w oczach:ściana|kontrola pogody:chmury|oddychanie pod wodą:skrzela|superszybkość:bieg|klonowanie:kopia|zmiana w zwierzę:futro|przewidywanie przyszłości:kula|telekineza:łyżka|uzdrawianie:rana|zmniejszanie się:mrówka|trzy życzenia:lampa'],
+  ['seriale', 'Seriale',
+    'Przyjaciele:kanapa|Breaking Bad:chemia|Sherlock:dedukcja|Dom z papieru:maski|Peaky Blinders:kaszkiet|Czarnobyl:reaktor|Ranczo:Wilkowyje|Czterej pancerni:czołg|Stawka większa niż życie:agent|Alternatywy 4:blok|Dr House:laska|The Office:szef|The Walking Dead:zombie|Scooby-Doo:zagadka|Rodzina Addamsów:czerń|Columbo:płaszcz|Teoria wielkiego podrywu:fizyka|Zagubieni:wyspa|Ojciec Mateusz:rower|Miodowe lata:sąsiedzi'],
+  ['marki', 'Marki',
+    'IKEA:klopsiki|McDonald’s:frytki|Coca-Cola:bąbelki|Apple:jabłko|Nike:buty|Adidas:paski|Tesla:prąd|Ferrari:czerwień|Rolex:zegarek|Google:szukanie|Red Bull:skrzydła|Starbucks:kawa|KFC:kubełek|Nutella:kanapka|Haribo:żelki|Rossmann:kosmetyki|Crocs:dziurki|Kinder Niespodzianka:jajko|Nokia:cegła|PlayStation:pad|Duolingo:sowa'],
+  ['historia', 'Historia',
+    'piramidy:faraon|Napoleon:kapelusz|Kleopatra:Nil|Juliusz Cezar:sztylet|dinozaury:meteoryt|wikingowie:łodzie|gladiator:arena|bitwa pod Grunwaldem:miecze|Krzysztof Kolumb:Ameryka|mur berliński:podział|lądowanie na Księżycu:flaga|potop szwedzki:Częstochowa|chrzest Polski:Mieszko|rewolucja francuska:gilotyna|epoka lodowcowa:mamut|zimna wojna:szpiedzy|średniowiecze:zamek|koń trojański:podstęp|Leonardo da Vinci:Mona Lisa|samuraj:honor'],
+  ['szkola', 'Szkoła',
+    'kartkówka:panika|przerwa:korytarz|wywiadówka:rodzice|układ okresowy:chemia|lekcja WF-u:strój|woźny:klucze|stołówka:tacka|wagary:park|świadectwo:pasek|plastelina:lepienie|kreda:pisk|tornister:ciężar|wycieczka klasowa:autokar|dyrektor:gabinet|lektura:streszczenie|dyktando:ortografia|globus:obrót|tabliczka mnożenia:liczby|ferie:zima|samorząd uczniowski:wybory'],
+  ['milosc', 'Miłość i randki',
+    'pierwszy pocałunek:motyle|zaręczyny:pierścionek|Tinder:przesuwanie|teściowa:obiad|rozstanie:łzy|były chłopak:przeszłość|czerwona róża:kolce|kolacja przy świecach:nastrój|podróż poślubna:hotel|list miłosny:koperta|zazdrość:podejrzenie|flirt:mrugnięcie|złamane serce:lody|przysięga małżeńska:obrączki|Romeo i Julia:balkon|swatka:para|trzymanie się za ręce:spacer|Kupidyn:strzała|randka w ciemno:nieznajomy|tajemniczy wielbiciel:liścik'],
+  ['nostalgia', 'Nostalgia',
+    'kaseta magnetofonowa:ołówek|dyskietka:zapis|telefon z tarczą:palec|Tamagotchi:karmienie|guma Turbo:naklejka|gra w kapsle:krawężnik|walkman:taśma|budka telefoniczna:żeton|Gadu-Gadu:słoneczko|Pegasus:kartridż|karteczki do segregatora:wymiana|oranżada w proszku:język|dobranocka:wieczór|magnetowid:przewijanie|saturator:szklanka|meblościanka:kryształy|kartki na mięso:kolejka|hula-hop:biodra|gra w gumę:skakanie|aparat na kliszę:wywołanie'],
+  ['cialo', 'Ciało człowieka',
+    'serce:rytm|mózg:myśli|łokieć:zgięcie|pępek:brzuch|kolano:siniak|język:smak|ucho:kolczyk|broda:golarka|paznokieć:lakier|kręgosłup:postawa|pięta:Achilles|nos:katar|rzęsy:tusz|żołądek:głód|dłoń:linie|blizna:pamiątka|tatuaż:igła|ząb mądrości:dentysta|krew:grupa|piegi:słońce'],
 ]
 
 // angielski zestaw: te same id kategorii tam, gdzie się da (wybór kategorii przechodzi między językami)
@@ -93,6 +117,30 @@ const RAW_EN: [id: string, name: string, data: string][] = [
     'traffic jam:horn|alarm clock:snooze|laundry:socks|grocery list:milk|coffee break:mug|dentist appointment:drill|parking ticket:fine|rainy Monday:umbrella|lost keys:pockets|group chat:notifications|elevator:buttons|vending machine:snack|lunch break:sandwich|bus stop:timetable|haircut:mirror|job interview:tie|power cut:candles|moving house:boxes|neighbour’s dog:barking|weekend:lie-in'],
   ['gry', 'Games',
     'hide and seek:counting|tag:chasing|Monopoly:hotel|Uno:cards|Jenga:tower|charades:gestures|checkers:board|tic-tac-toe:grid|Tetris:blocks|Among Us:spaceship|GTA:cars|FIFA:match|The Sims:house|Counter-Strike:bomb|Candy Crush:sweets|Snake:phone|Twister:colours|pool:cue|Battleship:hit|poker:bluff'],
+  ['oboz', 'Camping',
+    'tent:pegs|sleeping bag:zip|mosquito:itch|marshmallow:stick|scout:badge|ghost story:whisper|hammock:trees|thermos:tea|tick:tweezers|penknife:blade|getting lost:map|kayak:paddle|bear in the camp:food|portable toilet:festival|night watch:sleepy|air mattress:pump|tinned beans:opener|hiking boots:blisters|bug spray:skin|starry sky:telescope'],
+  ['klamstwa', 'Lies & excuses',
+    'the dog ate my homework:school|stuck in traffic:late|dead phone battery:charger|headache:pill|on my way:shower|diet starts tomorrow:Monday|sick day:thermometer|April Fools’ Day:prank|lie detector:sweat|gossip:whisper|fake banknote:money|alibi:crime|wig:hair|disguise:moustache|bluff:cards|spy:secret|knock-off handbag:market|terms and conditions:accept|cheating:lipstick|con artist:trust'],
+  ['wpadki', 'Awkward moments',
+    'open zip:trousers|text to the wrong person:send|tripping on stairs:banister|spinach in teeth:smile|toilet paper on shoe:bathroom|forgotten name:acquaintance|microphone left on:meeting|missed train:platform|locked out:keys|coffee stain:shirt|farting in a lift:smell|ripped trousers:bending|waving at a stranger:hand|lost phone:ringing|oversleeping:morning|burnt dinner:smoke|calling the teacher mum:classroom|bird poop:shoulder|declined card:till|talking to yourself:street'],
+  ['strachy', 'Spooky stuff',
+    'horror movie:scream|curse:bad luck|haunted house:creak|nightmare:pillow|black cat:superstition|Friday the 13th:calendar|voodoo doll:pins|stuck lift:alarm|shadow on the wall:light|creepy clown:balloon|maze:exit|monster under the bed:childhood|creaky floor:footsteps|fear of heights:edge|coffin:lid|séance:table|Dracula:Transylvania|Frankenstein:bolts|skeleton:bones|dark forest:branches'],
+  ['supermoce', 'Superpowers',
+    'flying:cape|invisibility:nobody|mind reading:thoughts|teleportation:instant|time travel:past|super strength:weight|talking to animals:bark|immortality:forever|freezing time:still|X-ray vision:wall|weather control:clouds|breathing underwater:gills|super speed:running|cloning:copy|shapeshifting:fur|seeing the future:crystal ball|telekinesis:spoon|healing:wound|shrinking:ant|three wishes:lamp'],
+  ['seriale', 'TV shows',
+    'Friends:sofa|Breaking Bad:chemistry|Sherlock:deduction|Money Heist:masks|Peaky Blinders:flat cap|Chernobyl:reactor|The Office:boss|Doctor Who:phone box|The Walking Dead:zombies|Scooby-Doo:mystery|The Addams Family:black|Columbo:raincoat|The Big Bang Theory:physics|Lost:island|Bridgerton:ball|The Crown:queen|Baywatch:swimsuit|SpongeBob:pineapple|Black Mirror:technology|MasterChef:kitchen'],
+  ['marki', 'Brands',
+    'IKEA:meatballs|McDonald’s:fries|Coca-Cola:bubbles|Apple:fruit|Nike:shoes|Adidas:stripes|Tesla:electricity|Ferrari:red|Rolex:watch|Google:search|eBay:auction|Red Bull:wings|Starbucks:coffee|KFC:bucket|Nutella:toast|Haribo:gummies|Crocs:holes|Kinder Surprise:egg|Nokia:brick|PlayStation:controller|Duolingo:owl'],
+  ['historia', 'History',
+    'pyramids:pharaoh|Napoleon:hat|Cleopatra:Nile|Julius Caesar:dagger|dinosaurs:meteor|Vikings:longship|gladiator:arena|Christopher Columbus:America|Berlin Wall:division|Moon landing:flag|French Revolution:guillotine|Ice Age:mammoth|Cold War:spies|Middle Ages:castle|Trojan Horse:trick|Leonardo da Vinci:Mona Lisa|samurai:honour|pirates:treasure|Wild West:saloon|Albert Einstein:hair'],
+  ['szkola', 'School',
+    'pop quiz:panic|school bell:corridor|parents’ evening:teacher|periodic table:chemistry|PE class:trainers|caretaker:keys|canteen:tray|skipping class:park|report card:grades|plasticine:shaping|chalk:squeak|headteacher:office|school trip:coach|book report:summary|spelling test:letters|globe:spin|times tables:numbers|detention:after hours|summer holidays:freedom|school play:costume'],
+  ['milosc', 'Love & dating',
+    'first kiss:butterflies|engagement:ring|Tinder:swipe|mother-in-law:dinner|break-up:tears|ex-boyfriend:past|red rose:thorns|candlelit dinner:mood|honeymoon:hotel|love letter:envelope|jealousy:suspicion|flirting:wink|broken heart:ice cream|wedding vows:promise|Romeo and Juliet:balcony|matchmaker:couple|holding hands:walk|Cupid:arrow|blind date:stranger|secret admirer:note'],
+  ['nostalgia', 'Nostalgia',
+    'cassette tape:pencil|floppy disk:save|rotary phone:finger|Tamagotchi:feeding|Walkman:tape|phone box:coin|VHS:rewind|Game Boy:batteries|hula hoop:hips|skipping rope:jumping|film camera:developing|postcard:stamp|yo-yo:string|Rubik’s cube:colours|marbles:glass|arcade:coins|Saturday morning cartoons:cereal|sticker album:swap|dial-up internet:noise|mixtape:songs'],
+  ['cialo', 'Human body',
+    'heart:rhythm|brain:thoughts|elbow:bend|belly button:stomach|knee:bruise|tongue:taste|ear:earring|beard:razor|fingernail:polish|spine:posture|heel:Achilles|nose:cold|eyelashes:mascara|stomach:hunger|palm:lines|scar:memory|tattoo:needle|wisdom tooth:dentist|blood:type|freckles:sun'],
 ]
 
 /** id własnej listy haseł (wklejonej przez gospodarza) */
@@ -141,4 +189,12 @@ export const MAX_CUSTOM_WORDS = 300
 /** wszystkie id kategorii z obu języków — domyślnie zaznaczone */
 export const ALL_CATEGORY_IDS = [...new Set([...BY_LANG.pl, ...BY_LANG.en].map((c) => c.id))]
 
-export const wordCount = (lang: Lang) => categoriesFor(lang).reduce((n, c) => n + c.words.length, 0)
+/** Kategorie dodane po pierwszej wersji (2026-12-22) — dołączane do starych zapisów, które miały zaznaczone wszystko. */
+export const NEW_CATEGORY_IDS = ['oboz', 'klamstwa', 'wpadki', 'strachy', 'supermoce', 'seriale', 'marki', 'historia', 'szkola', 'milosc', 'nostalgia', 'cialo']
+
+/** Ile haseł jest w grze; pusty wybór znaczy „ze wszystkich”, tak jak przy losowaniu. */
+export function wordCount(lang: Lang, ids: string[]): number {
+  const cats = categoriesFor(lang)
+  const on = cats.filter((c) => ids.includes(c.id))
+  return (on.length ? on : cats).reduce((n, c) => n + c.words.length, 0)
+}
